@@ -1,0 +1,14 @@
+/* Alpha 24: transparent relic cutout and Kling light pass shared with runtime. */
+.atl-editor-celebration-backdrop{position:absolute;z-index:240;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.94);pointer-events:none;overflow:hidden;animation:atl-editor-darken .24s ease-out both}
+.atl-editor-celebration-card{position:relative;width:min(92%,430px,calc(100% - 24px));aspect-ratio:1;isolation:isolate;container-type:inline-size}
+.atl-editor-celebration-frame,.atl-editor-celebration-film{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.atl-editor-celebration-frame{z-index:2;pointer-events:none}
+.atl-editor-celebration-film{z-index:1;opacity:.92;mask-image:url('/atlantis-animation/assets/celebration/relic-frame.webp');mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-image:url('/atlantis-animation/assets/celebration/relic-frame.webp');-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
+.atl-editor-celebration-copy{position:absolute;z-index:3;left:19%;right:19%;top:37%;height:34%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2%;text-align:center;color:#fff1c8;text-shadow:0 2px 5px #000}
+.atl-editor-celebration-copy h2{font:700 clamp(13px,4.7cqw,23px)/1.12 Georgia,serif;color:#ffe7a4;letter-spacing:.035em;margin:0;text-wrap:balance}
+.atl-editor-celebration-copy strong{font:700 clamp(18px,8cqw,37px)/1.08 Georgia,serif;font-variant-numeric:tabular-nums;color:#fff5cf;white-space:nowrap}
+.atl-editor-celebration-copy p{font:500 clamp(9px,2.9cqw,13px)/1.2 system-ui;color:#d6e3e7;margin:0;text-wrap:balance}
+.atl-editor-celebration-copy span{font:700 clamp(8px,2.1cqw,10px)/1 system-ui;color:#b5dce2;letter-spacing:.1em}
+.atl-editor-celebration-backdrop[data-kind=multiplier] .atl-editor-celebration-copy strong{font-size:clamp(27px,11cqw,50px);color:#b8f7ff}
+@keyframes atl-editor-darken{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.atl-editor-celebration-backdrop{animation:none}.atl-editor-celebration-film{display:none}}

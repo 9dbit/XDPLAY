@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-alpha.23.1",
+  "version": "0.1.0-alpha.24",
   "sourceBaseline": "452299038c0d0f7e65fdcfa85a9d4ae6b956d99485c90c4e44b7ebfe627d87af",
   "rendererSHA256": "e6bb44f958a536ba8856369deb37b4296b015f7b2c8847ec2773890f0e0e4765",
   "styleSHA256": "7e46d554eb75552ea578d84d039bccc7baa42dd2bb7098330e3ec30361a574aa",
@@ -40,6 +40,8 @@
     "assets/alpha23/light-3.webp": "062677bfa1e0e6ae309d864c935d937ef0b16a185ac80bc048c7e4566f73ce9c",
     "assets/alpha23/water-plate.webp": "7d509308d0740228851dbb5012225c6efcd61ede4d3d5477c74b74ef560c4964",
     "assets/audio/atlantis_abyss_loop.wav": "5cd5cca51afde3d95071881a4399339ec2427ae53a54fe5a0cbf0d30a893b0d9",
+    "assets/celebration/relic-frame.webp": "c75da1bbb7c2b524427e5049f63632fc638083c945960065463e58fb43daae34",
+    "assets/celebration/relic-light.mp4": "ccfe3b3afa6c15312f5962b83dba3d0ebe24ae2a20b46421d1cd1c37fa81b16d",
     "assets/cinematic/atlantis-ocean-extended-alpha17.mp4": "b1907bed62028892295f5b48a3f5d04f4fb82e5dca0ad8c40bf1018db2d77913",
     "assets/cinematic/atlantis-splash-alpha15.mp4": "fe08cabbc3085ed6cb03b0a749d3a4d4638c387f0a449ceb84a29d9e8bde301c",
     "assets/custom/atlantis-background.webp": "99ac7bf188039628ca78ae10a5f6a1176b7bdaa3a52a1532335d74750afdb705",
@@ -108,6 +110,6 @@
     "symbol-animation.js": "1934cfb8bd5127e68f62332fec1a198e71c94dbd52f3a177a628cad2c2b8b348"
   },
   "assetManifestVersion": "alpha22.1",
-  "sourceCommit": "c586d76cff7db97723e5bd45e0fd0e3c14a6179cbed4f835922c9d2a2ce6a69e",
-  "visualRefinement": "alpha23.2"
+  "sourceCommit": "27dd5f6b49eaa86b35d1dbc35384627f3a6e5f27afc8e8062677066d477497b2",
+  "visualRefinement": "alpha24.1"
 }

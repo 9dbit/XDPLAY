@@ -15,7 +15,7 @@
     "rows": 5
   },
   "virtualCreditsOnly": true,
-  "sourceCommit": "c586d76cff7db97723e5bd45e0fd0e3c14a6179cbed4f835922c9d2a2ce6a69e",
+  "sourceCommit": "27dd5f6b49eaa86b35d1dbc35384627f3a6e5f27afc8e8062677066d477497b2",
   "symbols": {
     "crown": {
       "name": "Atlantean Warrior Helmet",
@@ -124,7 +124,7 @@
     "motion_guardian": "controls/motion_guardian.webp",
     "motion_trident_glint": "controls/motion_trident_glint.webp"
   },
-  "artRevision": "alpha23.1-hotfix",
+  "artRevision": "alpha24-cutout-celebration",
   "referenceSHA256": "159d02824fb155db82b884eab2d015ed10a47898fa375e98fe7b1e8e73b5e649",
   "motion": {
     "version": 1,
@@ -207,5 +207,19 @@
       816,
       908
     ]
+  },
+  "celebration": {
+    "frame": "assets/celebration/relic-frame.webp",
+    "video": "assets/celebration/relic-light.mp4",
+    "kinds": [
+      "multiplier",
+      "big",
+      "mega",
+      "super",
+      "jackpot",
+      "bonus"
+    ],
+    "renderer": "transparent-raster-cutout",
+    "backgroundFade": 0.94
   }
 }
