@@ -1,8 +1,8 @@
 {
   "schema": "xdplay.animation-project/v1",
   "gameId": "empire-of-atlantis",
-  "version": 1,
-  "assetVersion": "alpha05c.1",
+  "version": 3,
+  "assetVersion": "alpha22.1",
   "durationMs": 5000,
   "loopRange": [
     0,
@@ -221,6 +221,32 @@
       "loop": true,
       "fallbackAsset": "assets/custom/atlantis-guardian.webp",
       "mobileQuality": "inherit"
+    },
+    {
+      "id": "core-reels-landed",
+      "event": "reels.landed",
+      "trackId": "core",
+      "delayMs": 0,
+      "durationMs": 720,
+      "intensity": 0.42,
+      "priority": 1,
+      "interruption": "replace",
+      "loop": false,
+      "fallbackAsset": "assets/symbols/orb.png",
+      "mobileQuality": "BALANCED"
+    },
+    {
+      "id": "core-cascade-landed",
+      "event": "cascade.landed",
+      "trackId": "core",
+      "delayMs": 0,
+      "durationMs": 520,
+      "intensity": 0.3,
+      "priority": 1,
+      "interruption": "replace",
+      "loop": false,
+      "fallbackAsset": "assets/symbols/orb.png",
+      "mobileQuality": "BALANCED"
     }
   ]
 }

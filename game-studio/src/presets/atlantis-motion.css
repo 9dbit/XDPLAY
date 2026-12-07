@@ -43,3 +43,37 @@
 .game:has(#spin.battery-saver) .atl-motion-static,html[data-atlantis-hidden=true] .atl-motion-static{visibility:visible!important}
 .game:has(#spin.battery-saver) .published-layer[data-layer=sky] img,html[data-atlantis-hidden=true] .published-layer[data-layer=sky] img{animation:none!important;transform:none!important}
 @media(prefers-reduced-motion:reduce){.atl-motion-stage{display:none!important}.atl-motion-static{visibility:visible!important}.atlantis-refined .published-layer[data-layer=sky] img,.atlantis-stage [data-layer-id=sky] .stage-image{animation:none!important;transform:none!important}}
+
+
+/* Alpha 14 · living ocean atmosphere and restrained Atlantean micro-motion. */
+.atlantis-atmosphere{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;contain:layout paint;isolation:isolate}
+.atlantis-atmosphere .atlantis-caustic{z-index:0;mix-blend-mode:screen;opacity:.58;pointer-events:none}
+.atlantis-particle-field{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.atlantis-atmosphere .atlantis-particle{pointer-events:none}
+.atl-motion-stage::before{content:"";position:absolute;inset:8% 4%;z-index:0;border-radius:50%;background:radial-gradient(ellipse at 50% 48%,rgba(65,205,230,.18),rgba(28,110,137,.08) 42%,transparent 72%);opacity:.72;animation:atl-guardian-halo 6.8s ease-in-out infinite}
+.atl-motion-art{z-index:1;filter:drop-shadow(0 0 4px rgba(64,214,240,.16));animation:atl-guardian-aura 6.8s ease-in-out infinite}
+.atl-motion-glint{filter:drop-shadow(0 0 6px rgba(105,221,255,.35))}
+.atl-motion-host[data-character-state="trident-charging"]>.atl-motion-stage .atl-motion-glint{animation-duration:1.8s;opacity:.92}
+.atl-motion-host[data-character-state="celebration-reaction"]>.atl-motion-stage::before{animation-duration:1.1s;opacity:1}
+.atl-motion-host[data-character-state="event-reaction"]>.atl-motion-stage .atl-motion-glint{animation-duration:2.2s}
+.atlantis-refined .published-layer[data-layer=sky] img,.atlantis-stage [data-layer-id=sky] .stage-image{animation:atl-ocean-parallax 16s ease-in-out infinite alternate,atl-ocean-luminance 10s ease-in-out infinite;transform-origin:50% 45%}
+.atlantis-refined .published-layer[data-layer=logo] img{animation:atl-logo-sheen 12s ease-in-out infinite}
+.atlantis-refined .tile[data-symbol=scatter] .symbol{transform-origin:50% 58%;animation:atl-trident-idle 5.8s ease-in-out infinite;filter:drop-shadow(0 0 4px rgba(244,210,137,.22))}
+.atlantis-refined .tile[data-symbol=orb] .orb-num{animation:atl-orb-pulse 2.8s ease-in-out infinite}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin:not(.busy):not(:disabled){animation:atl-spin-idle 3.2s ease-in-out infinite}
+@keyframes atl-guardian-aura{0%,100%{filter:drop-shadow(0 0 3px rgba(64,214,240,.16))}50%{filter:drop-shadow(0 0 13px rgba(64,214,240,.42))}}
+@keyframes atl-guardian-halo{0%,100%{opacity:.42;transform:scale(.97)}50%{opacity:.92;transform:scale(1.035)}}
+@keyframes atl-ocean-luminance{0%,100%{filter:brightness(1) saturate(1.03)}50%{filter:brightness(1.06) saturate(1.12)}}
+@keyframes atl-logo-sheen{0%,100%{filter:drop-shadow(0 0 0 rgba(244,210,137,0)) brightness(1)}50%{filter:drop-shadow(0 0 8px rgba(244,210,137,.3)) brightness(1.07)}}
+@keyframes atl-trident-idle{0%,100%{transform:scale(1);filter:drop-shadow(0 0 3px rgba(244,210,137,.2))}50%{transform:scale(1.025);filter:drop-shadow(0 0 9px rgba(91,221,241,.4))}}
+@keyframes atl-orb-pulse{0%,100%{filter:drop-shadow(0 0 3px rgba(90,218,241,.28))}50%{filter:drop-shadow(0 0 11px rgba(90,218,241,.64))}}
+@keyframes atl-spin-idle{0%,100%{filter:drop-shadow(0 0 2px rgba(236,197,119,.12))}50%{filter:drop-shadow(0 0 10px rgba(236,197,119,.38))}}
+@keyframes atl-spin-idle{0%,100%{filter:drop-shadow(0 0 2px rgba(236,197,119,.12))}50%{filter:drop-shadow(0 0 10px rgba(236,197,119,.38))}}
+.game:has(#spin.battery-saver) .atlantis-atmosphere,[data-animation-quality="BATTERY_SAVER"] .atlantis-atmosphere,html[data-atlantis-hidden=true] .atlantis-atmosphere{display:none!important}
+.game:has(#spin.battery-saver) .atl-motion-art,.game:has(#spin.battery-saver) .atl-motion-stage::before{animation:none!important;filter:none!important}
+@media(max-width:699px){.atlantis-atmosphere .atlantis-particle:nth-child(n+10){display:none}}
+@media(prefers-reduced-motion:reduce){
+  .atlantis-atmosphere .atlantis-caustic,.atlantis-atmosphere .atlantis-particle{animation:none!important}
+  .atlantis-atmosphere .atlantis-particle{display:none!important}
+  .atl-motion-art,.atl-motion-stage::before,.atl-motion-glint,.atlantis-refined .published-layer[data-layer=sky] img,.atlantis-refined .published-layer[data-layer=logo] img,.atlantis-refined .tile[data-symbol=scatter] .symbol,.atlantis-refined .tile[data-symbol=orb] .orb-num,.atlantis-refined .published-layer[data-layer=spinbutton] #spin{animation:none!important;transition:none!important;filter:none!important}
+}

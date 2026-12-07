@@ -15,62 +15,62 @@
     "rows": 5
   },
   "virtualCreditsOnly": true,
-  "sourceCommit": "6a8aee9e3a0bebaa9552433ffe0051efe39d4a52",
+  "sourceCommit": "353cb4cc1c92eac0ae6d643e18fea959b52280ae4271610e972706a6d89f73dc",
   "symbols": {
     "crown": {
       "name": "Atlantean Warrior Helmet",
-      "asset": "symbols/crown.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/crown.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "hourglass": {
       "name": "Ocean Astrolabe",
-      "asset": "symbols/hourglass.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/hourglass.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "ring": {
       "name": "Nautilus Relic",
-      "asset": "symbols/ring.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/ring.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "chalice": {
       "name": "Atlantis Treasure Chest",
-      "asset": "symbols/chalice.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/chalice.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "ruby": {
       "name": "Red Coral",
-      "asset": "symbols/ruby.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/ruby.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "amethyst": {
       "name": "Bioluminescent Jellyfish",
-      "asset": "symbols/amethyst.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/amethyst.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "topaz": {
       "name": "Golden Seahorse",
-      "asset": "symbols/topaz.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/topaz.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "emerald": {
       "name": "Ocean Amphora",
-      "asset": "symbols/emerald.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/emerald.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "sapphire": {
       "name": "Sapphire Manta Ray",
-      "asset": "symbols/sapphire.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/sapphire.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "scatter": {
       "name": "Sacred Trident",
-      "asset": "symbols/scatter.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/scatter.png",
+      "artRevision": "alpha21-bundled-runtime"
     },
     "orb": {
       "name": "Ocean Energy Core",
-      "asset": "symbols/orb.webp",
-      "artRevision": "alpha03b-hires"
+      "asset": "symbols/orb.png",
+      "artRevision": "alpha21-bundled-runtime"
     }
   },
   "assets": {
@@ -124,7 +124,7 @@
     "motion_guardian": "controls/motion_guardian.webp",
     "motion_trident_glint": "controls/motion_trident_glint.webp"
   },
-  "artRevision": "alpha03b",
+  "artRevision": "alpha22-unified",
   "referenceSHA256": "159d02824fb155db82b884eab2d015ed10a47898fa375e98fe7b1e8e73b5e649",
   "motion": {
     "version": 1,
@@ -135,5 +135,21 @@
     "source": "approved Alpha 03B guardian",
     "preset": "cinematic-current",
     "previewOnlyTimeline": true
+  },
+  "cinematic": {
+    "splash": "cinematic/atlantis-splash-alpha15.mp4",
+    "ocean": "cinematic/atlantis-ocean-extended-alpha17.mp4",
+    "oceanDurationMs": 9500,
+    "poster": "splash/atlantis-loading-alpha10.webp",
+    "play": "splash/atlantis-play-gold-alpha16.webp",
+    "provider": "custom/xdplay-logo-locked.webp"
+  },
+  "character": {
+    "id": "guardian-calm-idle",
+    "assetVersion": 2,
+    "frames": 120,
+    "fps": 24,
+    "durationMs": 5000,
+    "playback": "loop"
   }
 }

@@ -1,0 +1,284 @@
+body{background:#030b13}
+.game.olympus-gold{background:#06151e}
+.splash-lightning,.zeus-lightning-fx,.brand-number,.promo-badge{display:none!important}
+.splash-provider{font:700 14px system-ui;letter-spacing:.22em;color:#eed18b}
+.splash-brand .brand-top{inset:0}
+.splash-title .brand-top img{object-fit:contain}
+.splash-art:after{content:'';position:absolute;left:25%;right:0;top:10%;bottom:22%;background:url('assets/custom/atlantis-guardian.webp') center/contain no-repeat}
+.olympus-gold .published-layer.live-grid{background:linear-gradient(135deg,#06101c,#071b26)}
+.olympus-gold .tile{border-color:#aa87492b}
+.olympus-gold .symbol{width:96%;height:96%;filter:none}
+.olympus-gold .scatter-label{display:none}
+.olympus-gold .orb-num{color:#fff7cb;text-shadow:0 2px 3px #061520,0 0 6px #000}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin{background:transparent!important;border:0!important;box-shadow:none!important}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin:before,.olympus-gold .published-layer[data-layer=spinbutton] #spin:after{display:none!important}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-frame{display:block!important;mask-image:none;-webkit-mask-image:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-rotor{display:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-caption{display:block;font:900 6.5cqw Georgia;color:#ffda7b;position:absolute;left:0;right:0;top:42%;text-shadow:0 2px 4px #000}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin:disabled .spin-caption{opacity:.6}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin:active{transform:scale(.95)}
+.olympus-gold .published-layer .live-feature{font-family:Georgia,serif}
+.olympus-gold .published-layer .live-feature strong{font-size:3.3cqw}
+.olympus-gold .split-wallet-panel .wallet-coin-icon{display:none}
+.olympus-gold .published-layer[data-layer=credits] .text-content{padding-left:0}
+.olympus-gold .published-layer[data-layer=winamount] .text-content:before{content:'WIN';margin-right:2cqw;font-size:4cqw;color:#f4cc75}
+.olympus-gold .published-identity{font-size:1.8cqw;letter-spacing:.08em}
+.olympus-gold .published-layer[data-layer=guardian] img,.olympus-gold .published-layer[data-layer=logo] img{object-fit:contain}
+@media(max-width:699px) and (orientation:portrait){.game.olympus-gold{width:100%;max-width:none;height:100svh;aspect-ratio:auto;min-height:0;border-radius:0}}
+
+/* Atlantis controls: full circular hit area and labels above utility row. */
+.olympus-gold .published-layer.published-spin-circle>#spin{width:94%;height:94%}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-caption{font-size:4.5cqw;letter-spacing:.035em;top:0;bottom:0;display:grid;place-items:center;overflow:visible;line-height:1}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin.busy .spin-caption{opacity:.6}
+.olympus-gold .published-layer[data-layer=autolabel],.olympus-gold .published-layer[data-layer=turbolabel]{z-index:44!important}
+.olympus-gold .published-identity{bottom:1.1%;font-size:1.55cqw}
+@media(max-width:699px) and (orientation:portrait){.game.olympus-gold{height:var(--sg-pwa-full-height,100dvh);min-height:var(--sg-pwa-full-height,100dvh)}}
+
+/* Alpha 02: atmosphere is decorative and independent from outcome math. */
+.atlantis-atmosphere{position:absolute;overflow:hidden;pointer-events:none;isolation:isolate;contain:layout paint;mix-blend-mode:screen}
+.atlantis-caustic{position:absolute;inset:-20% -20% 5%;background:repeating-linear-gradient(108deg,transparent 0 9%,#57dcf21b 13%,#b5f7fa2b 16%,transparent 22% 30%);mask-image:radial-gradient(ellipse at 48% 10%,#000 0%,#000b 22%,transparent 69%);-webkit-mask-image:radial-gradient(ellipse at 48% 10%,#000 0%,#000b 22%,transparent 69%);animation:atlantis-current 17s ease-in-out infinite alternate;will-change:transform,opacity}
+.atlantis-particle{position:absolute;left:var(--x);top:var(--y);height:var(--s);width:var(--s);border-radius:50%;background:#8fddeb;box-shadow:0 0 5px #79d2eaaa;opacity:.25;animation:atlantis-drift var(--d) ease-in-out infinite alternate;animation-delay:var(--delay);will-change:transform,opacity}
+@keyframes atlantis-current{0%{transform:translate(-5%,0) rotate(-3deg);opacity:.37}100%{transform:translate(6%,2%) rotate(4deg);opacity:.78}}
+@keyframes atlantis-drift{0%{transform:translate(0,10px);opacity:.13}100%{transform:translate(8px,-15px);opacity:.45}}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin{isolation:isolate}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-frame{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-rotor{display:block;position:absolute;inset:18%;width:64%;height:64%;border-radius:50%;overflow:hidden;clip-path:none;z-index:2;background:conic-gradient(from 20deg,#0b2939,#12455a,#0b2939,#1a6177,#0b2939);border:1px solid #deba7280;box-shadow:inset 0 2px 12px #03101b;opacity:.65;pointer-events:none;animation:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-rotor img{display:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin.busy .spin-rotor{animation:atlantis-rotor 2.6s linear infinite}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-caption{z-index:3;text-shadow:0 1px 2px #081721,0 2px 4px #000;pointer-events:none}
+@keyframes atlantis-rotor{to{transform:rotate(360deg)}}
+.game:has(#spin.battery-saver) .atlantis-caustic,.game:has(#spin.battery-saver) .atlantis-particle,.game:has(#spin.battery-saver) #spin .spin-rotor,html[data-atlantis-hidden=true] .atlantis-caustic,html[data-atlantis-hidden=true] .atlantis-particle,html[data-atlantis-hidden=true] #spin .spin-rotor{animation:none!important;will-change:auto}
+@media(prefers-reduced-motion:reduce){.atlantis-caustic,.atlantis-particle,.olympus-gold #spin .spin-rotor{animation:none!important;will-change:auto}}
+
+/* Alpha 03A - approved raster-only controls and painted animation layers. */
+.raster-icon{object-fit:contain;pointer-events:none;display:block}
+.skinned-control>.raster-icon{display:none}
+.olympus-gold .published-layer .round.skinned-control{background:none;border:0;box-shadow:none}
+.olympus-gold .published-layer .round.skinned-control .control-skin{display:block;object-fit:contain}
+.olympus-gold .published-layer .utility.skinned-control,.olympus-gold .game .bet-menu,.game.olympus-gold .bet-menu{background:transparent;border:0;box-shadow:none}
+.olympus-gold .published-layer .utility .control-skin{display:block!important;position:relative;inset:auto;width:28px;height:28px;object-fit:contain}
+.game.olympus-gold .bet-menu .raster-icon{width:28px;height:28px;flex:0 0 28px}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-frame{object-fit:contain}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-rotor{inset:21% 22% 25% 22%;height:54%;width:56%;background:none;border:0;box-shadow:none;opacity:1;display:none}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin.busy .spin-rotor{display:block}
+.olympus-gold .published-layer[data-layer=spinbutton] #spin .spin-rotor img{display:block;width:100%;height:100%;object-fit:contain}
+.atlantis-caustic{background:url('assets/ui/fx_caustic.webp') center/cover no-repeat}
+.atlantis-particle{background:url('assets/ui/fx_particle.webp') center/contain no-repeat;box-shadow:none}
+
+
+/* Alpha 03B: reference 03 artwork fidelity. Only raster layers form game art. */
+.atlantis-refined .published-layer[data-layer=sky] img{object-fit:fill}
+.atlantis-refined .published-layer[data-layer=reelframe] img{object-fit:fill}
+.atlantis-refined .published-layer.live-grid{background:#06151f;box-shadow:inset 0 0 16px #02080e}
+.atlantis-refined .tile{border-color:#a4bdcb32}
+.atlantis-refined .symbol{width:100%;height:100%;object-fit:contain;filter:none}
+.atlantis-refined .scatter-label{display:block;bottom:1%;font:800 1.6cqw/1 Georgia;color:#ffdf87;letter-spacing:.015em;text-shadow:0 1px 2px #000,0 0 2px #000}
+.atlantis-refined .tile[data-symbol=scatter] img.symbol{height:87%;transform:translateY(-4%)}
+.atlantis-refined .published-layer.published-mode-pill>.mode-control{position:relative;width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:auto;border-radius:100px;overflow:hidden;padding:0}
+.atlantis-refined .published-mode-pill .control-skin{width:100%;height:100%;object-fit:fill}
+.atlantis-refined .published-layer[data-layer=autolabel],.atlantis-refined .published-layer[data-layer=turbolabel]{pointer-events:none;color:#fff0c1;text-shadow:0 1px 2px #000}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin .spin-caption{font-size:6.1cqw;letter-spacing:.02em}
+.atlantis-refined .published-layer[data-layer=winamount] .text-content{font-family:Georgia,serif;color:#ffdd79;text-shadow:0 2px 2px #000}
+.atlantis-refined .published-layer[data-layer=winamount] .text-content:before{font-size:3.5cqw;margin-right:2cqw}
+.atlantis-refined .published-layer .live-feature strong{font-size:3.4cqw}
+.atlantis-refined .published-layer .live-feature{min-height:0;padding:.5cqw 2cqw}
+.atlantis-refined.has-split-wallet .published-layer[data-layer=credits] .text-content:before{content:'CREDIT';font:700 1.9cqw/1 Georgia;color:#ffdf85}
+.atlantis-refined.has-split-wallet .published-layer[data-layer=betlabel] .text-content:before{content:'BET';font:700 1.9cqw/1 Georgia;color:#ffdf85}
+.atlantis-refined .published-layer[data-layer=credits] .text-content,.atlantis-refined .published-layer[data-layer=betlabel] .text-content{gap:.3cqw}
+.atlantis-refined .published-layer[data-layer=credits] .text-content>strong,.atlantis-refined .published-layer[data-layer=betlabel] .text-content>strong{font-family:Georgia,serif}
+.atlantis-refined>.bet-menu{left:auto;right:4.5%;bottom:5%;width:40px;height:40px}
+.atlantis-refined .published-identity{left:0;right:0;bottom:1.2%;text-align:center;font-size:1.5cqw;text-shadow:0 1px 3px #000,0 0 6px #000}
+.atlantis-refined .atlantis-caustic{opacity:.5}
+
+.atlantis-refined .published-layer:is([data-layer=menubtn],[data-layer=infobtn],[data-layer=soundbtn])>.utility{width:100%;height:100%;min-width:0;min-height:0;padding:0;justify-content:center;gap:1px}
+.atlantis-refined .published-layer .utility .control-skin{width:min(28px,86%);height:auto;aspect-ratio:1}
+.atlantis-refined .published-layer .utility small{font-size:1.65cqw}
+
+
+/* Alpha09: reference composition, readable wallet, direct speed controls. */
+.atlantis-refined .published-layer[data-layer=winamount] .text-content{
+  display:flex;align-items:center;justify-content:center;gap:5cqw;white-space:nowrap;
+  font-family:Georgia,serif;color:#ffe68d;text-shadow:0 1px #fff2b4,0 2px #6e3800,0 3px 3px #000
+}
+.atlantis-refined .published-layer[data-layer=winamount] .text-content:before{
+  flex:none;margin:0;font:700 4.5cqw/1 Georgia;color:#ffe6a0;text-shadow:0 2px 2px #000
+}
+.atlantis-refined .published-layer .live-feature{
+  font:700 3.6cqw/1 Georgia,serif;letter-spacing:.01em;padding:1.5cqw 2cqw;text-shadow:0 2px 2px #00121d
+}
+.atlantis-refined #buyPrice,.atlantis-refined #antePrice{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+.atlantis-refined #anteFeature small{font:700 1.75cqw/1 Georgia;margin-top:.6cqw;letter-spacing:.03em}
+.atlantis-refined .split-wallet-panel{
+  border:0;border-radius:0;background:none;box-shadow:none;overflow:visible
+}
+.atlantis-refined .split-wallet-panel:after{display:none;content:none}
+.atlantis-refined.has-split-wallet .published-layer:is([data-layer=credits],[data-layer=betlabel]) .text-content{
+  gap:.5cqw;white-space:nowrap;line-height:1;font-family:Georgia,serif;color:#fff8e5;text-shadow:0 2px 3px #000
+}
+.atlantis-refined.has-split-wallet .published-layer:is([data-layer=credits],[data-layer=betlabel]) .text-content:before{
+  font:700 2.65cqw/1 Georgia;color:#ffe49a
+}
+.atlantis-refined .published-layer[data-layer=betlabel] #betText{border-radius:4px}
+.atlantis-refined .published-layer[data-layer=betlabel] #betText:focus-visible{outline:2px solid #ffe7a1;outline-offset:3px}
+.atlantis-refined .split-wallet-panel .wallet-coin-icon{display:none}
+.atlantis-refined .published-layer:is([data-layer=minusbtn],[data-layer=plusbtn]) .round:before{inset:-5px}
+.atlantis-refined>.bet-menu{display:none!important}
+.atlantis-refined .published-layer.published-spin-circle>#spin{width:100%;height:100%;overflow:visible}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin .spin-caption{
+  font:900 7.2cqw/1 Georgia,serif;letter-spacing:0;color:#ffe38b;transform:translateY(6%);
+  text-shadow:0 1px #fff4c3,0 2px #965000,0 3px 3px #000
+}
+.atlantis-refined .legacy-speed-control,.atlantis-refined .published-layer[data-layer=turbolabel]{display:none!important}
+.atlantis-refined .speed-options{position:relative;display:flex;align-items:stretch;width:100%;height:100%;padding:5% 4%;box-sizing:border-box;isolation:isolate;pointer-events:auto}
+.atlantis-refined .speed-options-skin{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none}
+.atlantis-refined .speed-options>button{
+  flex:1;min-width:0;padding:0;border:0;border-right:1px solid #9dada535;border-radius:3px;
+  background:transparent;font:700 2cqw/1 Georgia,serif;color:#fff7e2;
+  text-shadow:0 1px 2px #000;touch-action:manipulation
+}
+.atlantis-refined .speed-options>button:last-child{border-right:0}
+.atlantis-refined .speed-options>button[aria-pressed=true]{
+  box-shadow:none;background:transparent;outline:1px solid #ffe59d;outline-offset:-3px;color:#fff9de
+}
+.atlantis-refined .speed-options>button:focus-visible{outline:2px solid #fff1ba;outline-offset:2px}
+.atlantis-refined .published-layer .utility .control-skin{width:92%;height:92%;max-width:none;object-fit:contain}
+.atlantis-refined .published-layer .utility small{display:none}
+.atlantis-refined .published-layer[data-layer=autolabel] .text-content{font-size:3.4cqw}
+.atlantis-refined .published-identity{font-size:1.45cqw;bottom:.8%}
+
+.atlantis-refined .live-feature>span{text-transform:uppercase}
+.atlantis-refined .speed-options>button{position:relative}
+.atlantis-refined .speed-options>button:after{content:"";position:absolute;inset:-6px 0}
+
+
+.atlantis-refined #menu:after,.atlantis-refined #help:after,.atlantis-refined #sound:after{display:none}
+
+.atlantis-refined .text-content .bet-value{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums;line-height:1;padding:0;margin:0;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+
+.atlantis-refined .text-content .bet-value{position:relative}
+.atlantis-refined .text-content .bet-value:before{content:"";position:absolute;inset:-12px -12px}
+
+/* Desktop keeps the reference aspect ratio; mobile fills its available viewport. */
+html{--atl-stage-height:calc(var(--sg-pwa-full-height,100dvh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px)}
+body{min-height:var(--sg-pwa-full-height,100dvh);display:flex;align-items:center;justify-content:center}
+.game.olympus-gold{
+  flex:none;width:min(100%,calc(var(--atl-stage-height) * 852 / 1846));max-width:600px;
+  height:auto;min-height:0;aspect-ratio:852 / 1846;
+}
+.game.olympus-gold>.published-scene{inset:0}
+@media(max-width:699px) and (orientation:portrait){
+  html{
+    --atl-safe-top:env(safe-area-inset-top,0px);
+    --atl-safe-bottom:env(safe-area-inset-bottom,0px);
+  }
+  body{display:block;padding:0;width:100%;overflow:hidden}
+  .game.olympus-gold{
+    width:100%;max-width:none;height:var(--sg-pwa-full-height,100dvh);
+    min-height:0;aspect-ratio:auto;margin:0;border-radius:0;
+  }
+  .game.olympus-gold>.published-scene{
+    inset:var(--atl-safe-top) 0 var(--atl-safe-bottom);
+  }
+  .atlantis-refined .published-layer[data-layer=sky]{
+    top:calc(0px - var(--atl-safe-top))!important;
+    height:calc(100% + var(--atl-safe-top) + var(--atl-safe-bottom))!important;
+  }
+  .game.olympus-gold>.atlantis-refined:before{
+    top:calc(0px - var(--atl-safe-top));bottom:calc(0px - var(--atl-safe-bottom));
+  }
+  .atlantis-refined .published-layer.published-spin-circle{
+    --atl-spin-size:min(28.333cqw,calc((var(--sg-pwa-full-height,100dvh) - var(--atl-safe-top) - var(--atl-safe-bottom)) * .14));
+    width:var(--atl-spin-size)!important;height:var(--atl-spin-size)!important;
+    left:50%!important;top:89.5%!important;transform:translate(-50%,-50%)!important;
+  }
+}
+/* Absolute artwork sizing avoids intrinsic image dimensions stretching a reel row. */
+.atlantis-refined .symbol-motion{display:block;position:relative;width:100%;height:100%;min-width:0;min-height:0}
+.atlantis-refined .symbol{position:absolute;left:6%;top:6%;width:88%;height:88%;max-width:88%;max-height:88%;object-fit:contain}
+.atlantis-refined .tile[data-symbol=scatter] img.symbol{left:8%;top:3%;width:84%;height:79%;transform:none}
+.atlantis-refined .scatter-label{left:0;right:0;bottom:4%;font-size:1.55cqw;line-height:1;text-align:center}
+.atlantis-refined .orb-num{font-size:3.8cqw}
+.atlantis-refined .tile{border-color:#8ba9b93b}
+/* Keep both lines fully inside the gold bezel, with a shared vertical center. */
+.atlantis-refined .split-wallet-panel .wallet-skin{object-fit:fill}
+.atlantis-refined.has-split-wallet .published-layer:is([data-layer=credits],[data-layer=betlabel]) .text-content{gap:.35cqw;line-height:1}
+.atlantis-refined.has-split-wallet .published-layer:is([data-layer=credits],[data-layer=betlabel]) .text-content:before{font:700 2.15cqw/1 Georgia,serif}
+.atlantis-refined #credits,.atlantis-refined #betText{font:700 4.3cqw/1 Georgia,serif;letter-spacing:0}
+.atlantis-refined .published-layer .live-feature{background:none}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin .spin-caption{font-size:6.4cqw;transform:translateY(3%)}
+/* A complete poster replaces the masked compositing plate on the splash. */
+#bootSplash.boot-splash{display:grid;place-items:center;place-content:center;padding:0;min-height:0;height:var(--sg-pwa-full-height,100dvh);max-height:none;background:#030b13}
+#bootSplash .splash-frame{
+  position:relative;isolation:isolate;container-type:inline-size;overflow:hidden;flex:none;
+  width:min(100vw,calc(var(--atl-stage-height) * 852 / 1846));max-width:600px;aspect-ratio:852 / 1846;
+  border-radius:16px;box-shadow:0 20px 100px #0008;
+}
+#bootSplash .splash-art{inset:0;max-width:none;width:100%;height:100%;margin:0}
+#bootSplash .splash-art:after{display:none}
+#bootSplash .splash-background{width:100%;height:100%;min-height:0;object-fit:cover;object-position:center}
+#bootSplash .splash-shade{background:linear-gradient(180deg,#00131c10 0%,transparent 60%,#00121c22 77%,#00101ca8 100%)}
+#bootSplash .splash-title{position:absolute;top:5%;left:12%;width:76%;gap:1.2cqw;margin:0;align-self:auto}
+#bootSplash .splash-title .shared-brand{aspect-ratio:537 / 275}
+#bootSplash .splash-title>span{font-size:1.45cqw;letter-spacing:.3em;text-shadow:0 1px 4px #000}
+#bootSplash .splash-footer{position:absolute;left:14%;bottom:4%;width:72%;margin:0;align-self:auto}
+#bootSplash .splash-provider{display:block;width:46cqw;max-width:100%;margin:0 auto;line-height:0}
+#bootSplash .splash-provider-logo{display:block;width:100%;height:auto;object-fit:contain;background:none;filter:none;box-shadow:none}
+#bootSplash #bootStatus{font-size:2.3cqw;line-height:1.4;min-height:0;margin:1.1cqw 0 2.2cqw}
+#bootSplash .splash-play,#bootSplash .splash-retry{
+  width:100%;height:14cqw;min-height:0;padding:0 8%;border:0;border-radius:0;
+  background:transparent var(--sg-action-image,url('assets/ui/blue_button.webp')) center/100% 100% no-repeat;
+  box-shadow:none;font-size:4.4cqw;gap:2cqw;line-height:1;flex:none;
+}
+#bootSplash .splash-play-icon{width:6.5cqw;height:6.5cqw;flex-basis:6.5cqw}
+#bootSplash .splash-footer>small{font-size:1.35cqw;margin-top:2cqw;letter-spacing:.13em;color:#c5d3db}
+#bootSplash .boot-progress{margin:0 0 2cqw;width:36%;height:2px}
+/* Alpha12: fill the browser content area and standalone safe areas. */
+@media(max-width:699px) and (orientation:portrait){
+  #bootSplash.boot-splash{display:block;padding:0}
+  #bootSplash .splash-frame{
+    width:100%;max-width:none;height:100%;aspect-ratio:auto;
+    border-radius:0;box-shadow:none;
+  }
+  #bootSplash .splash-title{top:max(5%,var(--atl-safe-top))}
+  #bootSplash .splash-footer{bottom:max(4%,var(--atl-safe-bottom))}
+}
+
+/* The shared confirmation skin previously zoomed the splash frame to 177%. */
+#bootSplash .splash-play,#bootSplash .splash-retry{background-size:100% 100%!important;background-position:center!important;padding:0 8%!important}
+#bootSplash .splash-brand{mix-blend-mode:normal}
+
+/* Alpha11: raster controls over continuous water, without dark backing planes. */
+.game.olympus-gold:after{display:none;background:none;box-shadow:none}
+.atlantis-refined:before{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:url('assets/custom/control-water-alpha11.webp') center/100% 100% no-repeat;
+  clip-path:inset(70% 0 0);
+}
+.atlantis-refined .published-layer.panel-layer,
+.atlantis-refined .split-wallet-panel,
+.atlantis-refined .published-layer .live-feature,
+.atlantis-refined .speed-options{background:none;border:0;box-shadow:none}
+.atlantis-refined .split-wallet-panel:after{content:none;display:none;background:none;box-shadow:none}
+.atlantis-refined .speed-options>button{background:none;box-shadow:none}
+.atlantis-refined .speed-options>button[aria-pressed=true]{background:none;box-shadow:none;outline:1px solid #ffe59d;outline-offset:-3px}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin,
+.atlantis-refined .feature-skin,.atlantis-refined .control-skin,
+.atlantis-refined .wallet-skin,.atlantis-refined .speed-options-skin{filter:none}
+#bootSplash .splash-shade{display:none;background:none}
+
+/* Alpha13: illuminated raster symbols and text inside the artwork bezel. */
+.game .atlantis-refined .tile .symbol{
+  filter:brightness(1.32) saturate(1.18) contrast(1.06)
+    drop-shadow(0 0 .45cqw #47dfff88) drop-shadow(0 0 .12cqw #fff3be88);
+}
+.atlantis-refined .reels.rolling .symbol{filter:brightness(1.32) saturate(1.18) contrast(1.06)}
+.atlantis-refined .published-layer.text-layer{box-sizing:border-box;padding:.4cqw 1cqw;overflow:hidden}
+.atlantis-refined .published-layer[data-layer=winamount]{padding:.5cqw 2cqw}
+.atlantis-refined.has-split-wallet .published-layer:is([data-layer=credits],[data-layer=betlabel]) .text-content{line-height:1.12;gap:.25cqw}
+.atlantis-refined .published-layer .live-feature{box-sizing:border-box;padding:1.2cqw 5cqw;overflow:hidden}
+.atlantis-refined .published-layer .live-feature>span{width:max-content;max-width:none;white-space:nowrap;line-height:1.12;transform-origin:center}
+.atlantis-refined .speed-options>button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:.5cqw .35cqw;overflow:hidden;line-height:1.15}
+.atlantis-refined .control-label{display:block;flex:none;width:max-content;max-width:none;white-space:nowrap;line-height:1.15;transform-origin:center}
+.atlantis-refined .published-layer[data-layer=spinbutton] #spin .spin-caption{display:flex;align-items:center;justify-content:center;inset:0;box-sizing:border-box;padding:20%;transform:none;overflow:hidden}

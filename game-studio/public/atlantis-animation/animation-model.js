@@ -44,7 +44,8 @@
     if(p?.schema!==SCHEMA||p.gameId!==manifest.gameId)fail('Incompatible animation project');
     const approved=new Set(manifest.assets.filter(a=>a.qualityStatus==='approved').map(a=>a.id));
     const version=integer(p.version,1,100000,'project version');
-    if(p.assetVersion!==manifest.version)fail('Asset manifest version mismatch');
+    const knownUpgrade=p.gameId==='empire-of-atlantis'&&p.assetVersion==='alpha05c.1'&&manifest.version==='alpha22.1';
+    if(p.assetVersion!==manifest.version&&!knownUpgrade)fail('Asset manifest version mismatch');
     if(!Array.isArray(p.tracks)||p.tracks.length>32||!Array.isArray(p.bindings)||p.bindings.length>64)fail('Project exceeds budget');
     const durationMs=integer(p.durationMs,100,30000,'timeline duration');
     const range=p.loopRange||[0,durationMs];if(!Array.isArray(range)||range.length!==2)fail('Invalid loop range');
@@ -65,7 +66,7 @@
       if(b.fallbackAsset!==undefined)path(b.fallbackAsset);
       return {id:b.id,event:enums(b.event,EVENTS,'event'),trackId:b.trackId,delayMs:integer(b.delayMs??0,0,5000,'delay'),durationMs:integer(b.durationMs??1000,1,10000,'duration'),intensity:number(b.intensity??1,0,2,'intensity'),priority:integer(b.priority??1,0,10,'priority'),interruption:enums(b.interruption||'replace',['replace','ignore','finish'],'interruption'),loop:!!b.loop,fallbackAsset:b.fallbackAsset||'assets/symbols/orb.png',mobileQuality:enums(b.mobileQuality||'inherit',['inherit','BALANCED','BATTERY_SAVER'],'mobile quality')};
     });
-    return {schema:SCHEMA,gameId:p.gameId,version,assetVersion:p.assetVersion,durationMs,loopRange:[...range],tracks,bindings};
+    return {schema:SCHEMA,gameId:p.gameId,version,assetVersion:manifest.version,durationMs,loopRange:[...range],tracks,bindings};
   }
   function frameAt(asset,elapsed,speed=1,loop=asset.loop){
     let n=Math.floor(Math.max(0,elapsed)*asset.fps*speed/1000);

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06131d">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex,nofollow">
+<title>Atlantis Motion Lab · Obsidian Gold</title>
+<style>
+:root{color-scheme:dark;--bg:#030b12;--panel:#091d28;--line:rgba(211,174,105,.32);--gold:#f0d49a;--cyan:#8deaf0;--text:#edf4f2;--muted:#8ca8b3}
+*{box-sizing:border-box}
+html,body{min-height:100%;background:var(--bg);color:var(--text)}
+body{margin:0;padding:0 0 env(safe-area-inset-bottom,0px);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 50% -18%,rgba(17,91,111,.25),transparent 54%),linear-gradient(180deg,#06131d,#030b12)}
+.lab-header{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px clamp(14px,3vw,32px);border-bottom:1px solid var(--line);background:rgba(3,12,18,.94);backdrop-filter:blur(16px)}
+.lab-header small{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:.2em}
+h1{margin:5px 0;color:var(--gold);font:500 clamp(24px,3vw,34px)/1.1 Georgia,serif}
+.lab-header p{margin:0;color:var(--muted);font-size:11px;letter-spacing:.08em}
+a,button,select,input{font:inherit}
+a,button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#173a49,#0a202c);color:var(--text);font-weight:700;text-decoration:none;cursor:pointer}
+a:hover,button:hover{border-color:var(--gold);filter:brightness(1.12)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+main{max-width:1120px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:14px}
+.panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,rgba(10,31,43,.97),rgba(5,18,27,.97))}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h2{margin:0 0 12px;color:var(--gold);font:600 17px Georgia,serif}
+.status-tag{padding:5px 8px;border:1px solid rgba(141,234,240,.35);border-radius:99px;color:var(--cyan);font-size:9px;font-weight:800;letter-spacing:.12em}
+#preview{position:relative;width:min(100%,480px);aspect-ratio:1/1;margin:12px auto;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#164252,#092330 48%,#04111a)}
+.preview-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22}
+#preview canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.range-control{display:grid;gap:7px;color:var(--muted);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.field{display:grid;gap:6px;margin:12px 0;color:var(--muted);font-size:12px}
+select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#071923;color:var(--text)}
+.button-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.button-row .secondary{background:#0a1b25}
+#status{min-height:140px;margin:0;padding:12px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:10px;background:#04121b;color:#a9c0c6;font:11px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+@media(max-width:720px){.lab-header{align-items:flex-start;flex-direction:column;padding:14px}main{grid-template-columns:1fr;padding:10px}.panel{padding:12px}#preview{width:min(100%,380px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="lab-header">
+  <div><small>XDPLAY / EMPIRE OF ATLANTIS</small><h1>Atlantis Motion Lab</h1><p>OBSIDIAN GOLD · RASTER CINEMATIC PREVIEW · PRESENTATION ONLY</p></div>
+  <a href="/play/">Return to game</a>
+</header>
+<main>
+  <section class="panel">
+    <div class="panel-head"><h2>Live raster preview</h2><span class="status-tag">NO GAME OUTCOMES</span></div>
+    <div id="preview" aria-label="Animation preview"><img class="preview-backdrop" src="assets/custom/atlantis-background.webp" alt=""></div>
+    <label class="range-control" for="frame">Frame<input id="frame" aria-label="Frame" type="range" min="0" max="59" value="0"></label>
+  </section>
+  <section class="panel">
+    <h2>Playback controls</h2>
+    <label class="field" for="asset">Animation asset<select id="asset" aria-label="Animation asset"></select></label>
+    <label class="field" for="quality">Visual quality<select id="quality" aria-label="Quality"><option>HIGH</option><option>BALANCED</option><option>BATTERY_SAVER</option></select></label>
+    <div class="button-row"><button id="play" type="button">Play clip</button><button id="stop" class="secondary" type="button">Stop</button></div>
+    <pre id="status" role="status" aria-live="polite">Loading motion manifest…</pre>
+  </section>
+</main>
+<script src="animation-model.js?v=alpha22.1"></script>
+<script src="cinematic-player.js?v=alpha22.1"></script>
+<script>
+(async()=>{
+  const manifest=await(await fetch('animations/manifest.json',{cache:'no-store'})).json();
+  const player=new XDCinematic.Player({manifest});
+  const pick=document.getElementById('asset'),host=document.getElementById('preview'),status=document.getElementById('status');
+  for(const asset of manifest.assets){const option=document.createElement('option');option.value=asset.id;option.textContent=asset.id+' · '+asset.qualityStatus;pick.append(option);}
+  async function start(){
+    player.setPolicy({quality:document.getElementById('quality').value});
+    await player.play('preview',host,pick.value,{durationMs:10000});
+    status.textContent=JSON.stringify({...player.stats(),previewOnly:true},null,2);
+  }
+  document.getElementById('play').onclick=start;
+  document.getElementById('stop').onclick=()=>{player.stopAll();status.textContent=JSON.stringify({...player.stats(),previewOnly:true},null,2);};
+  document.getElementById('frame').oninput=async event=>{
+    if(!player.instances.size)await start();
+    if(player.frame!==null){cancelAnimationFrame(player.frame);player.frame=null;}
+    const instance=player.instances.get('preview');
+    if(instance){instance.last=-1;player.tick(instance.start+Number(event.target.value)/instance.asset.fps*1000);}
+  };
+  document.getElementById('quality').onchange=event=>player.setPolicy({quality:event.target.value});
+  document.addEventListener('visibilitychange',()=>player.setPolicy({hidden:document.hidden}));
+  window.addEventListener('pagehide',()=>player.destroy());
+  status.textContent='Manifest '+manifest.version+' · '+manifest.assets.length+' approved/candidate assets';
+})().catch(error=>document.getElementById('status').textContent=error.message);
+</script>
+</body>
+</html>
