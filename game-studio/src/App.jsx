@@ -2,8 +2,8 @@ import './presets/cinematic.css';
 import './presets/reel-motion.css';
 import './presets/atlantis-refinement.css';
 import './presets/atlantis-celebration.css';
-import './presets/atlantis-studio-theme.css';
 import atlantisAssetManifest from './presets/atlantis-assets.json';
+import atlantisOG from './presets/atlantis-og.json';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
 import cinematicManifest from './presets/animation-manifest.json';
 import { validateAtlantisAnimation } from './presets/atlantis.js';
@@ -133,7 +133,7 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
   } else {
     view = <div className={"game-text " + (layer.id === "heading" ? "game-heading" : "")} style={{ color: layer.fill, fontSize: layer.fontSize || undefined }}>{layer.text || layer.name}</div>;
   }
-  return <div data-layer-id={layer.id} className={"scene-layer " + (selected && !preview ? "selected" : "")} style={style} onPointerDown={e => { onSelect(layer.id); if (!preview && !layer.locked) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); onPointerDown(e, layer); } }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{view}</div>;
+  return <div data-layer-id={layer.id} className={"scene-layer " + (selected && !preview ? "selected" : "")} style={style} onPointerDown={e => { onSelect(layer.id); if (!preview && !layer.locked) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); onPointerDown(e, layer); } }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{view}{selected&&!preview&&<span className="selection-handles" aria-hidden="true"><i/><i/><i/><i/></span>}</div>;
 }
 function assetBytes(bytes){return bytes>=1048576?(bytes/1048576).toFixed(1)+" MB":Math.max(1,Math.round(bytes/1024))+" KB";}
 const assetCategoryNames={branding:"Branding & identity",celebration:"Celebrations",cinematic:"Cinematic video",controls:"UI & controls",fx:"Underwater FX",audio:"Audio",splash:"Splash artwork",symbols:"Reel symbols"};
@@ -172,7 +172,8 @@ function BrandPage({ brand, updateBrand, isAtlantis = false }) {
   const [preview, setPreview] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
-  const ogArtwork = isAtlantis ? "/og/empire-of-atlantis.png" : null;
+  const ogArtwork = isAtlantis ? atlantisOG.url : null;
+  const ogOptions = isAtlantis ? {ogImageUrl:atlantisOG.url,ogFileName:atlantisOG.filename,ogWidth:atlantisOG.width,ogHeight:atlantisOG.height,ogMime:atlantisOG.mime} : undefined;
   useEffect(() => {
     try { const generated=previewBrand(brand);setPreview(ogArtwork?{...generated,og:ogArtwork}:generated); } catch { setPreview(null); }
   }, [brand, ogArtwork]);
@@ -181,7 +182,7 @@ function BrandPage({ brand, updateBrand, isAtlantis = false }) {
     setExporting(true);
     setMessage("");
     try {
-      const file = await generateBrandZip(brand, ogArtwork ? { ogImageUrl: ogArtwork } : undefined);
+      const file = await generateBrandZip(brand, ogOptions);
       downloadBlob(file.blob, file.filename);
       setMessage("Asset pack downloaded. Upload and publish still require a separate deployment.");
     } catch (e) { setMessage("Gagal export: " + e.message); }
@@ -208,8 +209,8 @@ function BrandPage({ brand, updateBrand, isAtlantis = false }) {
           <div className="preview-card soft-panel"><GroupTitle>FAVICON / BROWSER TAB</GroupTitle><div className="browser-sample"><div className="browser-dot"/>{preview && <img src={preview.icon} alt="Favicon preview" />} <span>{brand.name || "New Game"} | XDPLAY</span></div><p>SVG, ICO, PNG 16 × 16 and 32 × 32</p></div>
           <div className="preview-card soft-panel"><GroupTitle>APPLE TOUCH / APP ICON</GroupTitle><div className="touch-sample">{preview && <img src={preview.icon} alt="Apple touch icon preview" />}</div><p>180 × 180, Android 192 / 512 and maskable</p></div>
         </div>
-        <div className="preview-card soft-panel"><GroupTitle>TELEGRAM / SOCIAL OPEN GRAPH</GroupTitle><div className="og-card">{preview && <img src={preview.og} alt={isAtlantis?"Empire of Atlantis game artwork Open Graph preview":"Telegram Open Graph preview"} />}</div><p>1200 × 630 PNG. {isAtlantis ? "Uses the approved Atlantis splash art, Guardian, Empire logo and locked XDPLAY mark." : "Telegram may crop or cache the published image."}</p></div>
-        <div className="soft-panel metadata"><GroupTitle>META TAGS PREVIEW <button className="mini-button" onClick={() => navigator.clipboard?.writeText(buildMetaTags(brand))}>Copy tags</button></GroupTitle><pre>{buildMetaTags(brand)}</pre></div>
+        <div className="preview-card soft-panel"><GroupTitle>TELEGRAM / SOCIAL OPEN GRAPH</GroupTitle><div className="og-card">{preview && <img src={preview.og} alt={isAtlantis?"Empire of Atlantis game artwork Open Graph preview":"Telegram Open Graph preview"} />}</div><p>{isAtlantis ? atlantisOG.width+" x "+atlantisOG.height+" "+(atlantisOG.mime==="image/jpeg"?"JPEG":"PNG")+". "+(atlantisOG.approved?"Approved square Atlantis artwork.":"Existing published artwork. Approved square JPEG pending installation.") : "1200 x 630 PNG. Telegram may crop or cache the published image."}</p></div>
+        <div className="soft-panel metadata"><GroupTitle>META TAGS PREVIEW <button className="mini-button" onClick={() => navigator.clipboard?.writeText(buildMetaTags(brand, ogOptions))}>Copy tags</button></GroupTitle><pre>{buildMetaTags(brand, ogOptions)}</pre></div>
       </section>
     </div>
     {problems.length > 0 && <div className="warning"><AlertTriangle size={15} />{problems.join(" ") } Export is allowed for a draft, but the link cannot be verified yet.</div>}
@@ -396,23 +397,23 @@ function App() {
     });
   }, [project.audio, audioFiles]);
   const names = { animation: "Animation Studio", visual: "Visual Editor", audio: "Audio Studio", economy: "Economy Lab", brand: "Brand & Share" };
-  return <div className={"app-shell"+(isAtlantis?" studio-atlantis":"")}>
+  return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
       <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
       <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
-        {isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" aria-label="Play or pause motion preview" onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?"Pause motion":"Play motion"}</button>{!motionPlaying&&<label className="atlantis-motion-scrub">Frame {motionFrame+1}/24 <input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>setMotionFrame(Number(e.target.value))}/></label>}<button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}
-        <Button title="Export project JSON" onClick={exportProject}><Save size={17}/></Button>
-        <button className={"preview-toggle " + (preview ? "playing" : "")} onClick={() => setPreview(v => !v)}>{preview ? <Square size={14}/> : <Play size={14}/>} {preview ? "Edit" : "Preview"}</button>
+        <button className="export-project-button" title="Export project JSON" onClick={exportProject}><Save size={14}/> Export JSON</button>
+        <button className={"preview-toggle " + (preview ? "playing" : "")} onClick={() => {setTab("visual");setPreview(v => !v);}}>{preview ? <Square size={14}/> : <Play size={14}/>} {preview ? "Edit" : "Preview"}</button>
       </div>
     </header>
     <nav className="workspace-tabs" aria-label="Studio sections">
       {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ["economy", ChartNoAxesCombined], ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
       {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">V1 SANDBOX · NO LIVE GAME</div>
     </nav>
-    {tab === "animation" && isAtlantis && <iframe id="atlantisAnimationFrame" title="Universal Animation Studio" src="/atlantis-animation/animation-studio.html" style={{width:"100%",height:"calc(100vh - 120px)",border:0}}/>}
+    {tab==="visual"&&isAtlantis&&<div className="scene-tools"><span>SCENE PREVIEW</span>{isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}</div>}
+    {tab === "animation" && isAtlantis && <iframe id="atlantisAnimationFrame" title="Universal Animation Studio" src="/atlantis-animation/animation-studio.html" />}
     {tab === "visual" && <div className="editor-grid">
       <aside className={"editor-panel left-panel"+(sidebar==="assets"?" has-asset-browser":"")}>
         <div className="panel-tabs"><button className={sidebar === "layers" ? "current" : ""} onClick={() => setSidebar("layers")}><Layers3 size={15}/> Layers</button><button className={sidebar === "assets" ? "current" : ""} onClick={() => setSidebar("assets")}><ImageIcon size={15}/> Assets</button></div>
@@ -429,19 +430,22 @@ function App() {
           <GroupTitle>ASSET LIBRARY</GroupTitle>
           <div className="asset-actions"><button onClick={() => addLayer("text")}><FileCode2 size={17}/> Text</button><button onClick={() => addLayer("button")}><Plus size={17}/> Button</button><button onClick={() => imagePicker.current?.click()}><Upload size={17}/> Image</button></div>
           <input ref={imagePicker} hidden type="file" accept="image/*" onChange={e => { importImage(e.target.files?.[0]); e.target.value = ""; }}/>
-          <AssetBrowser assets={atlantisAssetManifest.assets} sourceCount={atlantisAssetManifest.sourceFileCount}/>
+          {isAtlantis?<AssetBrowser assets={atlantisAssetManifest.assets} sourceCount={atlantisAssetManifest.sourceFileCount}/>:<div className="asset-browser"><div className="asset-browser-summary"><strong>Project images</strong><span>Images in this local draft</span></div><div className="asset-browser-grid">{project.layers.filter(x=>x.type==="image"&&x.src).map(x=><button key={x.id} type="button" className="asset-card" onClick={()=>setSelection(x.id)}><span className="asset-card-preview"><img src={x.src} alt=""/></span><span className="asset-card-name">{x.name}</span></button>)}</div></div>}
           {assetInfo && <p className="subtle-label">{assetInfo}</p>}
         </>}
       </aside>
       <main className="editor-main">
         <div className="canvas-toolbar">
-          <div className="toolbar-group"><MousePointer2 size={16}/><span>Move tool</span></div>
+          <div className="toolbar-group"><span className="move-tool" title="Move tool"><MousePointer2 size={16}/></span></div>
           <div className="toolbar-group device-toggle"><Button disabled={isAtlantis} active={device === "desktop"} title="Desktop preview" onClick={() => switchDevice("desktop")}><Monitor size={16}/></Button><Button active={device === "mobile"} title="Mobile preview" onClick={() => switchDevice("mobile")}><Smartphone size={16}/></Button></div>
           <div className="toolbar-group"><Grid2X2 size={14}/><select aria-label="Canvas grid pattern" value={canvas.grid} onChange={e => patch("canvas", { grid: e.target.value })}><option value="dots">Dot grid</option><option value="squares">Square grid</option><option value="clean">Clean</option></select></div>
           <div className="toolbar-group zoom-control"><button title="Zoom out" aria-label="Zoom out" onClick={() => manualZoom(canvas.zoom - 10)}>−</button><span>{canvas.zoom}%</span><button title="Zoom in" aria-label="Zoom in" onClick={() => manualZoom(canvas.zoom + 10)}>+</button><button title="Fit canvas to view" aria-label="Fit canvas to view" className={fitToView ? "zoom-fit active" : "zoom-fit"} onClick={fitCanvas}>Fit</button></div>
         </div>
         <div className="canvas-viewport" ref={viewportRef} style={gridStyle}>
-          <div className="stage-outer" style={{ width: stageSize.width * canvas.zoom / 100, height: stageSize.height * canvas.zoom / 100 }}>
+          <div className="stage-outer" style={{ width: stageSize.width * canvas.zoom / 100, height: stageSize.height * canvas.zoom / 100, "--tick-step":(10*canvas.zoom/100)+"px" }}>
+            <div className="artboard-label"><b>{splashPreview?"Splash":"Gameplay"} / {isAtlantis?"iPhone 15 Pro":device}</b><span>{stageSize.width} × {stageSize.height}</span></div>
+            <div className="ruler-x" aria-hidden="true">{Array.from({length:Math.floor(stageSize.width/100)+1},(_,i)=><span key={i} style={{left:(i*100/stageSize.width*100)+"%"}}>{i*100}</span>)}</div>
+            <div className="ruler-y" aria-hidden="true">{Array.from({length:Math.floor(stageSize.height/100)+1},(_,i)=><span key={i} style={{top:(i*100/stageSize.height*100)+"%"}}>{i*100}</span>)}</div>
             <div className={"game-stage"+(isAtlantis?" atlantis-stage":"")} data-atl-motion-paused={isAtlantis&&!motionPlaying?"true":"false"} style={{...stageStyle,...(isAtlantis&&!motionPlaying?{"--atl-motion-x":(motionFrame%6*20)+"%","--atl-motion-y":(Math.floor(motionFrame/6)*100/3)+"%"}:{})}}>
               {isAtlantis&&<div className="atl-editor-ground" aria-hidden="true"/>}
               {project.layers.map(l => <GameLayer key={l.id} layer={l} selected={selection === l.id} preview={preview} device={device} spinIteration={spinIteration} spinMotion={project.spinMotion} spinMode={spinMode} frameRows={isAtlantis?window.AtlantisRefinement.frameRows(project.layers.find(x=>x.id==="reels").mobile,project.layers.find(x=>x.id==="reelframe").mobile):null} onSelect={setSelection} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd}/>)}
@@ -452,7 +456,7 @@ function App() {
           </div>
           <div className="canvas-corner-note">{preview ? "PLAYABLE VISUAL PREVIEW ONLY · NOT RNG / WALLET" : "DRAG AN ELEMENT TO REPOSITION"}</div>
         </div>
-        {timelineOpen && <div className="timeline"><div className="timeline-head"><b>ANIMATION TIMELINE</b><span>Visual reference · No keyframes yet</span><button onClick={() => setTimelineOpen(false)}>Hide</button></div><div className="timeline-track"><div>Scene</div><div className="track-markers"><span/><span/><span/><span/><span/></div><span>0:00 / 0:05</span></div></div>}
+        {timelineOpen && <div className="timeline"><div className="timeline-head"><b>Animation timeline</b><span>{isAtlantis?"Guardian motion preview":"Visual reference · No keyframes yet"}</span><button onClick={() => setTimelineOpen(false)}>Hide</button></div>{isAtlantis?<div className="timeline-track"><Button title={motionPlaying?"Pause motion":"Play motion"} onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?<Square size={13}/>:<Play size={13}/>}</Button><input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>{setMotionPlaying(false);setMotionFrame(Number(e.target.value));}}/><span>{motionPlaying?"Playing":("Frame "+(motionFrame+1)+"/24")}</span></div>:<div className="timeline-track"><div>Scene</div><div className="track-markers"><span/><span/><span/><span/><span/></div><span>Reference</span></div>}</div>}
         {!timelineOpen && <button className="timeline-reveal" onClick={() => setTimelineOpen(true)}>Show timeline</button>}
       </main>
       <aside className="editor-panel right-panel">

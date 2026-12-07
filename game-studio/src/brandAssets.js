@@ -157,10 +157,10 @@ export function faviconSVG(brand) {
   return '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="' + base + '"/><path d="M10 10h44v44H10z" fill="none" stroke="' + accent + '" stroke-width="2"/><text x="32" y="42" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="900" fill="white">' + xml(initials(brand.name)) + '</text></svg>';
 }
 
-export function buildMetaTags(brand) {
+export function buildMetaTags(brand, options = {}) {
   const valid = urlInfo(brand.publicUrl);
   const base = valid ? valid.href.replace(/\/$/, "") : "{{PUBLIC_GAME_URL}}";
-  const image = valid ? new URL("/og-telegram.png", valid.origin).href : "{{ABSOLUTE_OG_IMAGE_URL}}";
+  const image = valid ? new URL("/"+(options.ogFileName || "og-telegram.png"), valid.origin).href : "{{ABSOLUTE_OG_IMAGE_URL}}";
   const title = xml(brand.name || "New Game");
   const desc = xml(brand.description || "");
   const lines = [
@@ -180,9 +180,9 @@ export function buildMetaTags(brand) {
     '<meta property="og:url" content="' + xml(base) + '">',
     '<meta property="og:image" content="' + xml(image) + '">',
     '<meta property="og:image:secure_url" content="' + xml(image) + '">',
-    '<meta property="og:image:width" content="1200">',
-    '<meta property="og:image:height" content="630">',
-    '<meta property="og:image:type" content="image/png">',
+    '<meta property="og:image:width" content="' + (options.ogWidth || 1200) + '">',
+    '<meta property="og:image:height" content="' + (options.ogHeight || 630) + '">',
+    '<meta property="og:image:type" content="' + (options.ogMime || "image/png") + '">',
     '<meta property="og:image:alt" content="' + title + ' game preview">',
     '<meta name="twitter:card" content="summary_large_image">',
     '<meta name="twitter:title" content="' + title + '">',
@@ -237,10 +237,11 @@ export async function generateBrandZip(brand, options = {}) {
   zip.file("favicon.svg", faviconSVG(brand));
   zip.file("favicon.ico", await makeICO(brand));
   let ogBlob;
-  if(options.ogImageUrl){const response=await fetch(options.ogImageUrl,{cache:"no-cache"});if(!response.ok)throw new Error("Open Graph artwork could not be loaded.");ogBlob=await response.blob();if(ogBlob.type!=="image/png")throw new Error("Open Graph artwork must be PNG.");}
+  if(options.ogImageUrl){const response=await fetch(options.ogImageUrl,{cache:"no-cache"});if(!response.ok)throw new Error("Open Graph artwork could not be loaded.");ogBlob=await response.blob();if(ogBlob.type!==(options.ogMime || "image/png"))throw new Error("Open Graph artwork MIME mismatch.");}
   else ogBlob=await pngBlob(picture(1200, 630, c => drawOG(c, brand)));
-  zip.file("og-telegram.png", ogBlob);
-  zip.file("meta-tags.html", buildMetaTags(brand));
+  const ogFileName=options.ogFileName || "og-telegram.png";
+  zip.file(ogFileName, ogBlob);
+  zip.file("meta-tags.html", buildMetaTags(brand, options));
   zip.file("site.webmanifest", JSON.stringify({
     name: brand.name, short_name: brand.shortName || brand.name,
     start_url: "/", display: "standalone",
@@ -257,14 +258,14 @@ export async function generateBrandZip(brand, options = {}) {
     assets: [
       "favicon.svg", "favicon.ico", "favicon-16x16.png", "favicon-32x32.png",
       "apple-touch-icon.png", "android-chrome-192x192.png", "android-chrome-512x512.png",
-      "maskable-icon-512x512.png", "og-telegram.png", "meta-tags.html", "site.webmanifest",
+      "maskable-icon-512x512.png", ogFileName, "meta-tags.html", "site.webmanifest",
     ],
     warnings: validateBrand(brand),
   }, null, 2));
   zip.file("README.txt",
     "XDPLAY Game Studio - Brand & Share Asset Pack\n" +
     "Copy assets to the public root of the game website, insert meta-tags.html into its HTML head, and deploy.\n" +
-    "Open Graph requires a PUBLIC HTTPS URL and reachable og-telegram.png; Telegram previews cannot be verified before deployment.\n" +
+    "Open Graph requires a PUBLIC HTTPS URL and reachable "+ogFileName+"; Telegram previews cannot be verified before deployment.\n" +
     "Verify the public page in a real browser and test Telegram preview after publishing. Telegram may cache old previews.\n" +
     "Sandbox defaults to noindex,nofollow. Set production only after release approval.\n");
   return { filename: slug(brand.name) + "-brand-share-assets.zip", blob: await zip.generateAsync({ type: "blob" }) };
