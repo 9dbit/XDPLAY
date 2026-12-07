@@ -3,7 +3,16 @@
  const LANES=Object.freeze([{file:'fish-1.webp',dir:'right',width:16.4,top:3.15,seconds:19,delay:-5},{file:'fish-2.webp',dir:'left',width:13.2,top:4.0,seconds:23,delay:-10},{file:'fish-3.webp',dir:'left',width:9.1,top:5.45,seconds:27,delay:-17}]);
  const adjust=(r)=>{const h=r.width*5/6;return{...r,y:r.y+r.height-h,height:h};};
  function frameRows(grid,frame){return [grid.y-frame.y,grid.height,frame.y+frame.height-grid.y-grid.height];}
- function squareLayout(rects){const g=rects.reels,f=rects.reelframe;if(!g||!f||g.width<=0||g.height<=0)return null;const rows=frameRows(g,f);if(rows[0]<0||rows[2]<0)return null;const grid=adjust(g),delta=grid.height-g.height,frame={...f,y:f.y-delta,height:f.height+delta};return{reels:grid,reelframe:frame,winbanner:rects.winbanner?{...rects.winbanner,y:rects.winbanner.y-delta}:null,winamount:rects.winamount?{...rects.winamount,y:rects.winamount.y-delta}:null,rows:frameRows(grid,frame)};}
+ function squareLayout(rects){const g=rects.reels,f=rects.reelframe;if(!g||!f||g.width<=0||g.height<=0)return null;const rows=frameRows(g,f);if(rows[0]<0||rows[2]<0)return null;
+  // Short browser viewports cannot borrow unlimited space from the hero.
+  // Limit the upward shift to half the original cap; preserve the bottom anchor.
+  const targetH=Math.min(g.width*5/6,g.height+rows[0]*.5),targetW=targetH*6/5,scale=targetW/g.width,delta=targetH-g.height,center=f.x+f.width/2;
+  const scaled=r=>({...r,x:center+(r.x-center)*scale,width:r.width*scale});
+  const grid={...scaled(g),y:g.y-delta,height:targetH},frame={...scaled(f),y:f.y-delta,height:f.height+delta};
+  const banner=r=>r?{...scaled(r),y:r.y-delta}:null;
+  return{reels:grid,reelframe:frame,winbanner:banner(rects.winbanner),winamount:banner(rects.winamount),rows:frameRows(grid,frame)};
+ }
+ function frameSliceRects(rows){if(!Array.isArray(rows)||rows.length!==3||rows.some(n=>!Number.isFinite(n)||n<0))return null;let top=0;return rows.map(height=>{const r={top,height};top+=height;return r;});}
  function image(doc,src,cls){const im=doc.createElement('img');im.src=src;im.alt='';im.draggable=false;im.className=cls;im.setAttribute('aria-hidden','true');return im;}
  function mountOcean(host,asset){if(!host||host.querySelector(':scope > .atl-independent-ocean'))return()=>{};const doc=host.ownerDocument,layer=doc.createElement('div');layer.className='atl-independent-ocean';layer.setAttribute('aria-hidden','true');
  const plate=image(doc,asset('water-plate.webp'),'atl-water-plate');layer.append(plate);
@@ -18,7 +27,7 @@
  document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);navigator.connection?.addEventListener?.('change',sync);
  const ready=()=>{if(alive&&!loaded&&plate.complete&&plate.naturalWidth){loaded=true;layer.dataset.ready='true';}};plate.addEventListener('load',ready);host.append(layer);ready();sync();
  return()=>{alive=false;observer.disconnect();document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync);navigator.connection?.removeEventListener?.('change',sync);layer.remove();};}
- function mountFrame(host,asset){if(!host)return null;const box=host.ownerDocument.createElement('div');box.className='atl-frame-slices';box.setAttribute('aria-hidden','true');for(let i=1;i<=3;i++)box.append(image(host.ownerDocument,asset('frame-'+i+'.webp'),'atl-frame-slice'));host.append(box);return box;}
+ function mountFrame(host,asset){if(!host)return null;const box=host.ownerDocument.createElement('div');box.className='atl-frame-slices';box.setAttribute('aria-hidden','true');box.hidden=true;for(let i=1;i<=3;i++)box.append(image(host.ownerDocument,asset('frame-'+i+'.webp'),'atl-frame-slice'));host.append(box);return box;}
  function applyScene(scene,asset){const nodes=Object.fromEntries(['reels','reelframe','winbanner','winamount'].map(id=>[id,scene.querySelector('[data-layer="'+id+'"]')]));if(!nodes.reels||!nodes.reelframe)return;const orig=nodes.reelframe.querySelector('img');if(!orig||!new URL(orig.src,location.href).pathname.endsWith('/assets/custom/atlantis-reel-frame.webp'))return;
  const initial=Object.fromEntries(Object.entries(nodes).filter(([,n])=>n).map(([id,n])=>[id,{x:parseFloat(n.style.left),y:parseFloat(n.style.top),width:parseFloat(n.style.width),height:parseFloat(n.style.height)}]));
  // Only the original paired frame/grid composition is sliced; designer custom geometry remains untouched.
@@ -27,10 +36,11 @@
  Promise.all([...slices.children].map(im=>im.decode())).then(()=>{ready=true;sync();}).catch(()=>slices.remove());
  function sync(){if(!ready||!scene.isConnected)return;const w=scene.clientWidth,h=scene.clientHeight;if(!w||!h)return;const px=Object.fromEntries(Object.entries(initial).map(([id,r])=>[id,{x:r.x*w/100,y:r.y*h/100,width:r.width*w/100,height:r.height*h/100}]));
  const layout=squareLayout(px);if(!layout||layout.reelframe.y<0)return;
- for(const id of Object.keys(nodes)){const r=layout[id];if(!r||!nodes[id])continue;Object.assign(nodes[id].style,{top:r.y+'px',height:r.height+'px'});}
- slices.style.gridTemplateRows=layout.rows.map(x=>Math.max(0,x)+'px').join(' ');orig.style.visibility='hidden';scene.dataset.atlSquare='true';
+ for(const id of Object.keys(nodes)){const r=layout[id];if(!r||!nodes[id])continue;Object.assign(nodes[id].style,{left:r.x+'px',width:r.width+'px',top:r.y+'px',height:r.height+'px'});}
+ const parts=frameSliceRects(layout.rows);if(!parts)return;for(const [i,part]of parts.entries()){Object.assign(slices.children[i].style,{top:part.top+'px',height:part.height+'px'});}
+ slices.hidden=false;orig.style.visibility='hidden';scene.dataset.atlSquare='true';
  }
  const observer=new ResizeObserver(sync);observer.observe(scene);sync();
  }
- return Object.freeze({LANES,adjust,frameRows,squareLayout,mountOcean,mountFrame,applyScene});
+ return Object.freeze({LANES,adjust,frameRows,frameSliceRects,squareLayout,mountOcean,mountFrame,applyScene});
 });

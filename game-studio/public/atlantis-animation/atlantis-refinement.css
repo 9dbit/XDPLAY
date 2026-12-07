@@ -16,8 +16,10 @@
 @keyframes atl-fish-across-right{from{transform:translate3d(-110%,0,0)}to{transform:translate3d(calc(100cqw + 3px),0,0)}}
 @keyframes atl-fish-across-left{from{transform:translate3d(calc(100cqw + 3px),0,0)}to{transform:translate3d(-110%,0,0)}}
 @keyframes atl-fish-bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(2.5px) rotate(1deg)}}
-.atl-frame-slices{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);pointer-events:none;overflow:hidden}
-.atl-frame-slices img{width:100%;height:100%;min-height:0;object-fit:fill;display:block}
+.atl-frame-slices{position:absolute;inset:0;display:block;pointer-events:none;overflow:hidden}
+.atl-frame-slices[hidden]{display:none!important}
+/* Avoid WebKit's percent-height sizing bug on replaced grid items. Each raster has an explicit pixel height and top. */
+.atl-frame-slices>img.atl-frame-slice{position:absolute;left:0;right:auto;bottom:auto;width:100%;min-width:0;max-width:none;min-height:0;max-height:none;object-fit:fill;display:block;margin:0;padding:0;border:0;transform:none;animation:none}
 .atlantis-refined[data-atl-square=true] .atl-shared-reels .symbol,.atlantis-stage .atl-shared-reels .symbol{max-width:94%;max-height:94%}
 .atlantis-refined[data-atl-square=true] .tile:not([data-symbol=scatter]) .symbol,.atlantis-stage .tile:not([data-symbol=scatter]) .symbol{width:92%;height:92%}
 /* Reuse the approved gold/blue panel, retaining the existing notice semantics. */
@@ -33,3 +35,7 @@
 .atlantis-stage .atl-notice-preview{position:absolute;z-index:160;left:13%;right:13%;top:41%;text-align:center;pointer-events:none}
 .atlantis-stage .atl-notice-preview[data-kind=multiplier]{left:24%;right:24%}
 .atl-notice-preview[hidden]{display:none!important}
+
+/* Ready splash remains clean; loading and retry feedback stay available. */
+html[data-boot=ready] #bootSplash #bootStatus{display:none!important}
+#bootSplash .splash-footer>small{display:none!important}

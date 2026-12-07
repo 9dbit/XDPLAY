@@ -123,7 +123,7 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
   } else if (layer.type === "button") {
     view = <div className="game-button" style={{ background: layer.fill }}>{layer.text || "BUTTON"}</div>;
   } else if (layer.type === "image" && isAtlantis && layer.id==="reelframe" && frameRows?.every(n=>n>=0)) {
-    view=<div className="atl-frame-slices" style={{gridTemplateRows:frameRows.map(n=>n+"px").join(" ")}}>{[1,2,3].map(i=><img key={i} alt="" draggable={false} src={import.meta.env.BASE_URL+"atlantis-animation/assets/alpha23/frame-"+i+".webp"}/>)}</div>;
+    view=<div className="atl-frame-slices">{window.AtlantisRefinement.frameSliceRects(frameRows).map((part,i)=><img key={i} className="atl-frame-slice" alt="" draggable={false} style={{top:part.top+"px",height:part.height+"px"}} src={import.meta.env.BASE_URL+"atlantis-animation/assets/alpha23/frame-"+(i+1)+".webp"}/>)}</div>;
   } else if (layer.type === "image") {
     view = <>{isAtlantis&&layer.id==="guardian"?<AtlantisMotionGuardian layer={layer}/>:isAtlantis&&layer.id==="sky"?<AtlantisOceanPreview layer={layer}/>:<img alt={layer.name} draggable={false} className="stage-image" src={layer.src} />}{layer.caption&&<span className="atlantis-layer-caption">{layer.caption}</span>}</>;
   } else {
