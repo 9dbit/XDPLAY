@@ -124,7 +124,7 @@
     "motion_guardian": "controls/motion_guardian.webp",
     "motion_trident_glint": "controls/motion_trident_glint.webp"
   },
-  "artRevision": "alpha24-cutout-celebration",
+  "artRevision": "alpha24.1-unified-editor-dna",
   "referenceSHA256": "159d02824fb155db82b884eab2d015ed10a47898fa375e98fe7b1e8e73b5e649",
   "motion": {
     "version": 1,
@@ -221,5 +221,6 @@
     ],
     "renderer": "transparent-raster-cutout",
     "backgroundFade": 0.94
-  }
+  },
+  "editorDna": "obsidian-gold-aquamarine"
 }

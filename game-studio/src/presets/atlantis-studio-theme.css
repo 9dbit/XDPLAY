@@ -1,0 +1,132 @@
+/* Shared Atlantis design system for every Universal Game Studio workspace. */
+.studio-atlantis{
+ --studio-bg:#030b12;--studio-surface:#071722;--studio-panel:#0a1c27;--studio-raised:#102b38;
+ --studio-line:rgba(211,174,105,.28);--studio-line-strong:rgba(226,194,126,.55);
+ --studio-gold:#f0d49a;--studio-gold-deep:#c99b50;--studio-cyan:#8deaf0;
+ --studio-text:#edf4f2;--studio-muted:#8ca8b3;
+ color-scheme:dark;color:var(--studio-text);
+ background:radial-gradient(ellipse at 50% -18%,rgba(17,91,111,.25),transparent 54%),linear-gradient(180deg,#06131d 0%,#030b12 100%);
+}
+.studio-atlantis .app-top{background:rgba(3,12,18,.96);border-bottom:1px solid var(--studio-line);backdrop-filter:blur(18px)}
+.studio-atlantis .brand-mark{gap:11px;min-width:0}
+.studio-atlantis .brand-logo{display:block;width:116px;height:39px;object-fit:contain;object-position:left center;flex:none}
+.studio-atlantis .brand-separator{color:var(--studio-gold-deep)}
+.studio-atlantis .brand-product-label{color:var(--studio-muted);font-size:10px;font-weight:800;letter-spacing:.18em;white-space:nowrap}
+.studio-atlantis .project-chip{background:rgba(7,25,35,.78);border:1px solid var(--studio-line);border-radius:10px;padding:4px 8px}
+.studio-atlantis .project-chip select{color:var(--studio-text)}
+.studio-atlantis .project-chip select option{background:#071923;color:var(--studio-text)}
+.studio-atlantis .workspace-tabs{background:rgba(5,18,27,.97);border-bottom:1px solid var(--studio-line);gap:5px}
+.studio-atlantis .workspace-tabs>button{color:var(--studio-muted);border-bottom:2px solid transparent;transition:color .16s ease,background .16s ease}
+.studio-atlantis .workspace-tabs>button:hover{color:var(--studio-text);background:rgba(141,234,240,.055)}
+.studio-atlantis .workspace-tabs>button.selected{color:var(--studio-gold);border-bottom-color:var(--studio-gold);background:linear-gradient(180deg,rgba(201,155,80,.10),transparent)}
+.studio-atlantis .workspace-tabs-note{color:#71909d}
+.studio-atlantis .atlantis-layout-status{color:var(--studio-cyan)}
+.studio-atlantis .editor-grid{background:transparent}
+.studio-atlantis .editor-panel,.studio-atlantis .editor-main{background:linear-gradient(160deg,rgba(10,31,43,.98),rgba(5,18,27,.98));border-color:var(--studio-line)}
+.studio-atlantis .left-panel{border-right:1px solid var(--studio-line)}
+.studio-atlantis .right-panel{border-left:1px solid var(--studio-line)}
+.studio-atlantis .panel-tabs{background:rgba(4,16,24,.62);border-bottom:1px solid var(--studio-line)}
+.studio-atlantis .panel-tabs button{color:var(--studio-muted)}
+.studio-atlantis .panel-tabs button.current{color:var(--studio-gold);border-bottom-color:var(--studio-gold)}
+.studio-atlantis .group-title{color:var(--studio-gold);border-bottom-color:var(--studio-line)}
+.studio-atlantis .layer-row{color:var(--studio-text);border:1px solid transparent}
+.studio-atlantis .layer-row:hover{background:rgba(141,234,240,.06)}
+.studio-atlantis .layer-row.chosen{background:rgba(18,61,75,.62);border-color:var(--studio-line-strong);color:#fff2d0}
+.studio-atlantis .layer-row button{color:var(--studio-muted)}
+.studio-atlantis .subtle-label,.studio-atlantis .field-label,.studio-atlantis .field>span{color:var(--studio-muted)}
+.studio-atlantis .canvas-toolbar{background:#071923;border-bottom:1px solid var(--studio-line);color:var(--studio-text)}
+.studio-atlantis .canvas-viewport{background:radial-gradient(ellipse at 50% 40%,rgba(25,92,111,.24),transparent 68%),#06131c}
+.studio-atlantis .timeline{background:#071722;border-top:1px solid var(--studio-line)}
+.studio-atlantis .timeline-head{color:var(--studio-gold)}
+.studio-atlantis .timeline-track{background:#06131c;border-color:var(--studio-line)}
+.studio-atlantis .timeline-track .track-markers span{background:var(--studio-gold-deep)}
+.studio-atlantis .app-status{background:rgba(3,12,18,.97);border-top:1px solid var(--studio-line);color:var(--studio-muted)}
+.studio-atlantis .status-dot{background:var(--studio-cyan);box-shadow:0 0 9px rgba(141,234,240,.45)}
+.studio-atlantis button,.studio-atlantis .button,.studio-atlantis select,.studio-atlantis input,.studio-atlantis textarea{font-family:inherit}
+.studio-atlantis input:not([type=range]):not([type=checkbox]):not([type=color]):not([type=file]),.studio-atlantis select,.studio-atlantis textarea{background:#071923;color:var(--studio-text);border:1px solid var(--studio-line);border-radius:9px}
+.studio-atlantis input::placeholder,.studio-atlantis textarea::placeholder{color:#6f8994}
+.studio-atlantis input[type=range]{accent-color:var(--studio-gold-deep)}
+.studio-atlantis input[type=checkbox]{accent-color:var(--studio-gold-deep)}
+.studio-atlantis .tool-button,.studio-atlantis .mini-button,.studio-atlantis .inspector-actions button,.studio-atlantis .asset-actions button{background:linear-gradient(180deg,#173a49,#0a202c);color:var(--studio-text);border:1px solid var(--studio-line-strong);border-radius:9px}
+.studio-atlantis .tool-button:hover,.studio-atlantis .mini-button:hover,.studio-atlantis .inspector-actions button:hover{border-color:var(--studio-gold);color:#fff1c7}
+.studio-atlantis .tool-button.active{background:linear-gradient(180deg,#234957,#0b2531);border-color:var(--studio-gold-deep);color:var(--studio-gold)}
+.studio-atlantis .preview-toggle,.studio-atlantis .primary-button,.studio-atlantis .secondary-button{background:linear-gradient(180deg,#173a49,#0a202c);border:1px solid var(--studio-line-strong);border-radius:10px;color:var(--studio-gold);font-weight:800}
+.studio-atlantis .preview-toggle.playing,.studio-atlantis .primary-button{background:linear-gradient(180deg,#315a60,#102d37);border-color:var(--studio-gold-deep)}
+.studio-atlantis .soft-panel,.studio-atlantis .audio-track,.studio-atlantis .economy-card,.studio-atlantis .economy-notice,.studio-atlantis .brand-editor,.studio-atlantis .preview-card,.studio-atlantis .metadata{background:linear-gradient(160deg,rgba(10,31,43,.97),rgba(5,18,27,.97));border:1px solid var(--studio-line);border-radius:14px}
+.studio-atlantis .simple-workspace,.studio-atlantis .brand-workspace{background:transparent}
+.studio-atlantis .workspace-intro h2{color:var(--studio-gold);font:600 25px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.015em}
+.studio-atlantis .workspace-intro p{color:var(--studio-muted)}
+.studio-atlantis .soft-tag{background:#102b38;color:var(--studio-cyan);border:1px solid var(--studio-line);border-radius:999px}
+.studio-atlantis .soft-tag.danger{background:#33261a;color:#f1c98d;border-color:rgba(201,155,80,.42)}
+.studio-atlantis .info-note{background:rgba(16,43,56,.8);border:1px solid var(--studio-line);color:#c5d8d8;border-radius:10px}
+.studio-atlantis .warning,.studio-atlantis .economy-notice{background:rgba(57,41,22,.68);border:1px solid rgba(201,155,80,.42);color:#f2d4a1;border-radius:12px}
+.studio-atlantis .economy-notice p{color:#c0d0d0}
+.studio-atlantis .metadata pre{background:#04111a;color:#bfe9ec;border:1px solid var(--studio-line);border-radius:9px}
+.studio-atlantis .browser-sample{background:#06131c;border:1px solid var(--studio-line);border-radius:10px}
+.studio-atlantis .og-card img{border:1px solid var(--studio-line-strong);border-radius:10px}
+.studio-atlantis .toast{background:rgba(18,57,49,.92);border:1px solid rgba(141,234,200,.32);color:#c9f5e6;border-radius:10px}
+.studio-atlantis .atlantis-runtime-link{color:var(--studio-cyan);border-color:var(--studio-line-strong);background:linear-gradient(180deg,#173a49,#0a202c);border-radius:9px}
+.studio-atlantis .atl-editor-spin-mode{background:#102531;color:#d4eef2;border-color:var(--studio-line-strong);border-radius:8px}
+.studio-atlantis .selected-name span{color:var(--studio-muted)}
+.studio-atlantis .empty-inspector{color:var(--studio-muted)}
+.studio-atlantis .atlantis-motion-scrub{color:var(--studio-muted)}
+/* Complete game asset browser. */
+.studio-atlantis .left-panel.has-asset-browser{max-height:none}
+.studio-atlantis .asset-browser{display:flex;flex-direction:column;gap:8px;padding:10px 10px 14px;min-height:0}
+.studio-atlantis .asset-browser-summary{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border:1px solid var(--studio-line);border-radius:10px;background:rgba(4,16,24,.62)}
+.studio-atlantis .asset-browser-summary strong{font:600 14px Georgia,serif;color:var(--studio-gold)}
+.studio-atlantis .asset-browser-summary span,.studio-atlantis .asset-browser-count{font-size:10px;color:var(--studio-muted)}
+.studio-atlantis .asset-search{display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid var(--studio-line);border-radius:9px;color:var(--studio-cyan);background:#071923}
+.studio-atlantis .asset-search input{width:100%;min-width:0;padding:8px 0!important;border:0!important;outline:0;background:transparent!important;font-size:11px}
+.studio-atlantis .asset-filter{display:flex;flex-direction:column;gap:4px;color:var(--studio-muted);font-size:10px}
+.studio-atlantis .asset-filter select{width:100%;max-width:none;padding:7px;font-size:11px}
+.studio-atlantis .asset-browser-count{display:flex;justify-content:space-between;gap:6px}
+.studio-atlantis .asset-browser-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px;overflow:auto;overscroll-behavior:contain;padding:2px 3px 6px 0}
+.studio-atlantis .asset-card{display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:4px;padding:6px;border:1px solid var(--studio-line);border-radius:10px;background:rgba(4,16,24,.75);color:var(--studio-text);text-align:left;overflow:hidden}
+.studio-atlantis .asset-card:hover,.studio-atlantis .asset-card.selected{border-color:var(--studio-gold-deep);background:rgba(16,43,56,.95)}
+.studio-atlantis .asset-card-preview{position:relative;display:grid;place-items:center;aspect-ratio:4/3;min-height:62px;overflow:hidden;border-radius:7px;background:radial-gradient(ellipse at 50% 40%,#123b49,#04111a)}
+.studio-atlantis .asset-card-preview>img{width:100%;height:100%;object-fit:contain;padding:3px}
+.studio-atlantis .asset-card-preview .asset-type-chip{position:absolute;right:4px;bottom:4px;display:flex;align-items:center;gap:3px;padding:3px 5px;border:1px solid var(--studio-line);border-radius:6px;background:rgba(3,11,18,.88);color:var(--studio-gold);font-size:8px}
+.studio-atlantis .asset-audio-thumb{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--studio-cyan)}
+.studio-atlantis .asset-audio-thumb small{font-size:8px;letter-spacing:.1em}
+.studio-atlantis .asset-card-name{display:block;overflow:hidden;color:#f1e4c9;font-size:10px;font-weight:700;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.studio-atlantis .asset-card-meta,.studio-atlantis .asset-card-alias{display:block;overflow:hidden;color:var(--studio-muted);font-size:8px;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
+.studio-atlantis .asset-card-alias{color:var(--studio-cyan)}
+.studio-atlantis .asset-empty{padding:15px;text-align:center;color:var(--studio-muted);font-size:11px}
+.studio-atlantis .asset-detail{display:flex;flex-direction:column;gap:8px;padding:9px;border:1px solid var(--studio-line-strong);border-radius:11px;background:rgba(4,16,24,.86)}
+.studio-atlantis .asset-detail-head{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.studio-atlantis .asset-detail-head>div{display:flex;min-width:0;flex-direction:column;gap:2px}
+.studio-atlantis .asset-detail-head strong{color:var(--studio-gold);font-size:11px}
+.studio-atlantis .asset-detail-head small,.studio-atlantis .asset-detail-spec{color:var(--studio-muted);font-size:9px}
+.studio-atlantis .asset-copy-path{display:inline-flex;align-items:center;gap:4px;flex:none;padding:5px 7px;border:1px solid var(--studio-line);border-radius:7px;background:#102b38;color:var(--studio-cyan);font-size:9px}
+.studio-atlantis .asset-detail-media{display:block;width:100%;max-height:150px;object-fit:contain;border-radius:7px;background:#020b12}
+.studio-atlantis .asset-detail-audio{width:100%;height:34px}
+.studio-atlantis .asset-locations{border-top:1px solid var(--studio-line);padding-top:6px}
+.studio-atlantis .asset-locations summary{padding:4px;color:var(--studio-cyan);font-size:10px}
+.studio-atlantis .asset-locations ul{margin:5px 0;padding-left:15px}
+.studio-atlantis .asset-locations li{margin:5px 0;color:var(--studio-muted);font-size:9px;overflow-wrap:anywhere}
+.studio-atlantis .asset-locations code{color:#d5e4df;font-size:9px}
+@media(max-width:800px){.studio-atlantis .asset-browser-grid{max-height:280px}}
+@media(max-width:560px){
+ .studio-atlantis .brand-logo{width:100px;height:34px}
+ .studio-atlantis .brand-product-label,.studio-atlantis .brand-separator{display:none}
+ .studio-atlantis .left-panel.has-asset-browser{max-height:410px;overflow:auto}
+ .studio-atlantis .asset-browser-grid{max-height:235px}
+ .studio-atlantis .asset-detail-media{max-height:120px}
+ .studio-atlantis .workspace-tabs{scrollbar-width:none}
+}
+
+/* Keep the shared shell and canvas on the same obsidian surface as every studio card. */
+.studio-atlantis.app-shell{background:radial-gradient(ellipse at 50% -18%,rgba(17,91,111,.25),transparent 54%),linear-gradient(180deg,#06131d 0%,#030b12 100%)!important}
+.studio-atlantis .canvas-viewport{background-color:#06131c!important}
+.studio-atlantis .simple-workspace,.studio-atlantis .brand-workspace{background:transparent!important}
+
+@media(max-width:560px){
+ .studio-atlantis .app-top{display:flex;flex-wrap:wrap;align-items:center;min-width:0}
+ .studio-atlantis .brand-mark{order:1;max-width:calc(100% - 8px)}
+ .studio-atlantis .project-chip{order:3;max-width:100%;margin:0}
+ .studio-atlantis .top-right{order:4;display:flex;flex:1 1 100%;width:100%;max-width:100%;min-width:0;flex-wrap:wrap;justify-content:flex-start;overflow:visible;gap:4px}
+ .studio-atlantis .top-right>*{flex:0 0 auto;max-width:100%}
+ .studio-atlantis .atlantis-motion-scrub{max-width:128px;min-width:0}
+ .studio-atlantis .workspace-tabs{max-width:100%;overflow-x:auto}
+}

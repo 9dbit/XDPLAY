@@ -221,7 +221,7 @@ async function makeICO(brand) {
   return new Blob([header, ...pngs], { type: "image/x-icon" });
 }
 
-export async function generateBrandZip(brand) {
+export async function generateBrandZip(brand, options = {}) {
   const zip = new JSZip();
   const images = [
     ["favicon-16x16.png", 16, false],
@@ -236,7 +236,10 @@ export async function generateBrandZip(brand) {
   }
   zip.file("favicon.svg", faviconSVG(brand));
   zip.file("favicon.ico", await makeICO(brand));
-  zip.file("og-telegram.png", await pngBlob(picture(1200, 630, c => drawOG(c, brand))));
+  let ogBlob;
+  if(options.ogImageUrl){const response=await fetch(options.ogImageUrl,{cache:"no-cache"});if(!response.ok)throw new Error("Open Graph artwork could not be loaded.");ogBlob=await response.blob();if(ogBlob.type!=="image/png")throw new Error("Open Graph artwork must be PNG.");}
+  else ogBlob=await pngBlob(picture(1200, 630, c => drawOG(c, brand)));
+  zip.file("og-telegram.png", ogBlob);
   zip.file("meta-tags.html", buildMetaTags(brand));
   zip.file("site.webmanifest", JSON.stringify({
     name: brand.name, short_name: brand.shortName || brand.name,

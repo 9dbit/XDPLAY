@@ -2,6 +2,8 @@ import './presets/cinematic.css';
 import './presets/reel-motion.css';
 import './presets/atlantis-refinement.css';
 import './presets/atlantis-celebration.css';
+import './presets/atlantis-studio-theme.css';
+import atlantisAssetManifest from './presets/atlantis-assets.json';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
 import cinematicManifest from './presets/animation-manifest.json';
 import { validateAtlantisAnimation } from './presets/atlantis.js';
@@ -13,7 +15,7 @@ import {
   Share2, Download, Undo2, Redo2, Play, Square, Eye, EyeOff,
   Plus, Trash2, Lock, Unlock, Monitor, Smartphone, Grid2X2,
   Grip, MousePointer2, Upload, RotateCcw, Save, Check, AlertTriangle,
-  FileCode2, ChevronDown, Info, Volume2, VolumeX, Folder,
+  FileCode2, ChevronDown, Info, Volume2, VolumeX, Folder, Search, Copy, Film,
 } from "lucide-react";
 import { DEFAULT_BRAND, previewBrand, generateBrandZip, buildMetaTags, validateBrand } from "./brandAssets.js";
 
@@ -133,19 +135,53 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
   }
   return <div data-layer-id={layer.id} className={"scene-layer " + (selected && !preview ? "selected" : "")} style={style} onPointerDown={e => { onSelect(layer.id); if (!preview && !layer.locked) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); onPointerDown(e, layer); } }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{view}</div>;
 }
-function BrandPage({ brand, updateBrand }) {
+function assetBytes(bytes){return bytes>=1048576?(bytes/1048576).toFixed(1)+" MB":Math.max(1,Math.round(bytes/1024))+" KB";}
+const assetCategoryNames={branding:"Branding & identity",celebration:"Celebrations",cinematic:"Cinematic video",controls:"UI & controls",fx:"Underwater FX",audio:"Audio",splash:"Splash artwork",symbols:"Reel symbols"};
+function AssetBrowser({assets,sourceCount}){
+ const [query,setQuery]=useState("");const [category,setCategory]=useState("all");const [selected,setSelected]=useState(null);
+ const counts=assets.reduce((out,item)=>{out[item.category]=(out[item.category]||0)+1;return out;},{});
+ const categories=Object.keys(counts).sort((a,b)=>(assetCategoryNames[a]||a).localeCompare(assetCategoryNames[b]||b));
+ const filtered=assets.filter(item=>(category==="all"||item.category===category)&&(!query||[item.name,item.filename,item.path,item.category,...item.aliases].join(" ").toLowerCase().includes(query.toLowerCase())));
+ const locations=item=>[item.path,...item.aliases];
+ return <div className="asset-browser">
+  <div className="asset-browser-summary"><strong>{assets.length} unique assets</strong><span>{sourceCount} packaged file references</span></div>
+  <label className="asset-search"><Search size={14}/><input aria-label="Search all Atlantis assets" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search images, symbols, FX, audio..."/></label>
+  <label className="asset-filter"><span>Category</span><select aria-label="Filter asset category" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All assets ({assets.length})</option>{categories.map(key=><option key={key} value={key}>{assetCategoryNames[key]||key} ({counts[key]})</option>)}</select></label>
+  <div className="asset-browser-count"><span>{filtered.length} assets shown</span><span>SHA-256 deduplicated</span></div>
+  <div className="asset-browser-grid" aria-label="Complete Atlantis asset catalog">
+   {filtered.map(item=><button type="button" key={item.id} className={"asset-card"+(selected?.id===item.id?" selected":"")} aria-label={"Preview "+item.name} onClick={()=>setSelected(item)}>
+    <span className="asset-card-preview">
+     {item.type==="mp4"?<><img src={item.poster} alt="" loading="lazy"/><span className="asset-type-chip"><Film size={11}/> VIDEO</span></>:item.type==="wav"?<span className="asset-audio-thumb"><Music2 size={24}/><small>WAV AUDIO</small></span>:<img src={item.path} alt="" loading="lazy"/>}
+    </span>
+    <span className="asset-card-name">{item.name}</span>
+    <span className="asset-card-meta">{assetCategoryNames[item.category]||item.category} · {item.type.toUpperCase()}</span>
+    {item.aliases.length>0&&<span className="asset-card-alias">{item.aliases.length+1} file locations</span>}
+   </button>)}
+  </div>
+  {filtered.length===0&&<div className="asset-empty">No assets match this search.</div>}
+  {selected&&<section className="asset-detail">
+   <div className="asset-detail-head"><div><strong>{selected.name}</strong><small>{assetCategoryNames[selected.category]||selected.category} · {assetBytes(selected.bytes)}</small></div><button type="button" className="asset-copy-path" onClick={()=>navigator.clipboard?.writeText(locations(selected).join("\n"))}><Copy size={12}/> Copy paths</button></div>
+   {selected.type==="mp4"?<video className="asset-detail-media" controls playsInline preload="metadata" poster={selected.poster} src={selected.path}/>:selected.type==="wav"?<audio className="asset-detail-audio" controls preload="none" src={selected.path}/>:<img className="asset-detail-media" src={selected.path} alt={selected.name}/>}
+   <div className="asset-detail-spec">{selected.width&&selected.height?selected.width+" × "+selected.height+" px · ":""}{selected.type.toUpperCase()} · {selected.alpha?"Transparent":"Opaque"} · {assetBytes(selected.bytes)}</div>
+   <details className="asset-locations"><summary>All file locations ({locations(selected).length})</summary><ul>{locations(selected).map(path=><li key={path}><code>{path}</code></li>)}</ul></details>
+  </section>}
+ </div>;
+}
+
+function BrandPage({ brand, updateBrand, isAtlantis = false }) {
   const [preview, setPreview] = useState(null);
   const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
+  const ogArtwork = isAtlantis ? "/og/empire-of-atlantis.png" : null;
   useEffect(() => {
-    try { setPreview(previewBrand(brand)); } catch { setPreview(null); }
-  }, [brand]);
+    try { const generated=previewBrand(brand);setPreview(ogArtwork?{...generated,og:ogArtwork}:generated); } catch { setPreview(null); }
+  }, [brand, ogArtwork]);
   const problems = validateBrand(brand);
   const exportZip = async () => {
     setExporting(true);
     setMessage("");
     try {
-      const file = await generateBrandZip(brand);
+      const file = await generateBrandZip(brand, ogArtwork ? { ogImageUrl: ogArtwork } : undefined);
       downloadBlob(file.blob, file.filename);
       setMessage("Asset pack downloaded. Upload and publish still require a separate deployment.");
     } catch (e) { setMessage("Gagal export: " + e.message); }
@@ -172,7 +208,7 @@ function BrandPage({ brand, updateBrand }) {
           <div className="preview-card soft-panel"><GroupTitle>FAVICON / BROWSER TAB</GroupTitle><div className="browser-sample"><div className="browser-dot"/>{preview && <img src={preview.icon} alt="Favicon preview" />} <span>{brand.name || "New Game"} | XDPLAY</span></div><p>SVG, ICO, PNG 16 × 16 and 32 × 32</p></div>
           <div className="preview-card soft-panel"><GroupTitle>APPLE TOUCH / APP ICON</GroupTitle><div className="touch-sample">{preview && <img src={preview.icon} alt="Apple touch icon preview" />}</div><p>180 × 180, Android 192 / 512 and maskable</p></div>
         </div>
-        <div className="preview-card soft-panel"><GroupTitle>TELEGRAM / SOCIAL OPEN GRAPH</GroupTitle><div className="og-card">{preview && <img src={preview.og} alt="Telegram Open Graph preview" />}</div><p>1200 × 630 PNG. Telegram may crop or cache the published image.</p></div>
+        <div className="preview-card soft-panel"><GroupTitle>TELEGRAM / SOCIAL OPEN GRAPH</GroupTitle><div className="og-card">{preview && <img src={preview.og} alt={isAtlantis?"Empire of Atlantis game artwork Open Graph preview":"Telegram Open Graph preview"} />}</div><p>1200 × 630 PNG. {isAtlantis ? "Uses the approved Atlantis splash art, Guardian, Empire logo and locked XDPLAY mark." : "Telegram may crop or cache the published image."}</p></div>
         <div className="soft-panel metadata"><GroupTitle>META TAGS PREVIEW <button className="mini-button" onClick={() => navigator.clipboard?.writeText(buildMetaTags(brand))}>Copy tags</button></GroupTitle><pre>{buildMetaTags(brand)}</pre></div>
       </section>
     </div>
@@ -360,9 +396,9 @@ function App() {
     });
   }, [project.audio, audioFiles]);
   const names = { animation: "Animation Studio", visual: "Visual Editor", audio: "Audio Studio", economy: "Economy Lab", brand: "Brand & Share" };
-  return <div className="app-shell">
+  return <div className={"app-shell"+(isAtlantis?" studio-atlantis":"")}>
     <header className="app-top">
-      <div className="brand-mark"><span className="brand-squares">▦</span><strong>XDPLAY</strong><span className="brand-separator">/</span><span>GAME STUDIO</span></div>
+      <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
       <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
       <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
@@ -378,7 +414,7 @@ function App() {
     </nav>
     {tab === "animation" && isAtlantis && <iframe id="atlantisAnimationFrame" title="Universal Animation Studio" src="/atlantis-animation/animation-studio.html" style={{width:"100%",height:"calc(100vh - 120px)",border:0}}/>}
     {tab === "visual" && <div className="editor-grid">
-      <aside className="editor-panel left-panel">
+      <aside className={"editor-panel left-panel"+(sidebar==="assets"?" has-asset-browser":"")}>
         <div className="panel-tabs"><button className={sidebar === "layers" ? "current" : ""} onClick={() => setSidebar("layers")}><Layers3 size={15}/> Layers</button><button className={sidebar === "assets" ? "current" : ""} onClick={() => setSidebar("assets")}><ImageIcon size={15}/> Assets</button></div>
         {sidebar === "layers" ? <>
           <GroupTitle>SCENE GRAPH <button className="mini-button" onClick={() => addLayer("text")}><Plus size={13}/> Add</button></GroupTitle>
@@ -393,7 +429,7 @@ function App() {
           <GroupTitle>ASSET LIBRARY</GroupTitle>
           <div className="asset-actions"><button onClick={() => addLayer("text")}><FileCode2 size={17}/> Text</button><button onClick={() => addLayer("button")}><Plus size={17}/> Button</button><button onClick={() => imagePicker.current?.click()}><Upload size={17}/> Image</button></div>
           <input ref={imagePicker} hidden type="file" accept="image/*" onChange={e => { importImage(e.target.files?.[0]); e.target.value = ""; }}/>
-          <div className="asset-placeholder"><Folder size={27} /><b>Local asset collection</b><span>Import a PNG, SVG, JPG or WebP. A server asset library will come in a later phase.</span></div>
+          <AssetBrowser assets={atlantisAssetManifest.assets} sourceCount={atlantisAssetManifest.sourceFileCount}/>
           {assetInfo && <p className="subtle-label">{assetInfo}</p>}
         </>}
       </aside>
@@ -466,7 +502,7 @@ function App() {
       <section className="economy-notice soft-panel"><AlertTriangle size={24}/><div><strong>Simulation not connected</strong><p>Target RTP is a design target, not measured RTP. No math model, RNG audit, or simulated-spin proof exists in this V1 editor. Production approval is blocked until independent math, security, wallet and performance tests pass.</p></div></section>
       <button className="secondary-button" onClick={() => downloadBlob(new Blob([JSON.stringify(project.economy, null, 2)], { type: "application/json" }), "xdplay-economy-draft.json")}><Download size={15}/> Export draft configuration</button>
     </div>}
-    {tab === "brand" && <BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })}/>}
+    {tab === "brand" && <BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })} isAtlantis={isAtlantis}/>}
     <footer className="app-status"><span><span className="status-dot"/> Studio V1 · isolated branch</span><span>{tab === "visual" ? device + " canvas · " + canvas.zoom + "% zoom" : names[tab]} </span><span>Browser-local draft · {window.location.hostname.endsWith(".up.railway.app") ? "Railway staging" : "Local preview"}</span></footer>
   </div>;
 }

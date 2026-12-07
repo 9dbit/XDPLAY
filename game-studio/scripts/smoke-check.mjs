@@ -25,6 +25,13 @@ console.log("Studio source smoke check passed.");
 
 assert.equal(JSON.parse(read('package.json')).name,'xdplay-universal-game-studio');
 assert.match(read('index.html'),/<title>XDPLAY/);
-assert.match(app, /<strong>XDPLAY<\/strong>/);
+assert.match(app, /brand-logo.*xdplay-logo-locked\.webp/);
 assert.match(app,/softtech-universal-game-studio-v1/); // preserve existing local drafts
 assert.match(assets,/XDPLAY Studio V1/);
+const catalog=JSON.parse(read("src/presets/atlantis-assets.json"));
+assert.equal(catalog.uniqueCount,69);
+assert.equal(catalog.sourceFileCount,122);
+assert.equal(catalog.assets.length,69);
+for(const item of catalog.assets)assert.ok(existsSync(resolve(root,"public",(item.path.startsWith("/")?item.path.slice(1):item.path))),"Missing catalog asset "+item.path);
+assert.ok(existsSync(resolve(root,"public/og/empire-of-atlantis.png")));
+assert.ok(read("index.html").includes("/og/empire-of-atlantis.png"));

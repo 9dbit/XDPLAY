@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-alpha.24",
+  "version": "0.1.0-alpha.24.1",
   "sourceBaseline": "452299038c0d0f7e65fdcfa85a9d4ae6b956d99485c90c4e44b7ebfe627d87af",
   "rendererSHA256": "e6bb44f958a536ba8856369deb37b4296b015f7b2c8847ec2773890f0e0e4765",
   "styleSHA256": "7e46d554eb75552ea578d84d039bccc7baa42dd2bb7098330e3ec30361a574aa",
@@ -9,8 +9,8 @@
     "ambient-loop.js": "247f2e96e32dd19b5a122168014814150ee8e1fe8ef155164313fbd36ca2810a",
     "animation-model.js": "66e8e7ed4f7d37db9d68df106d27456856f6945db6040c5c3583349f539fcc8f",
     "animation-preview.html": "963deab7558cc2992bde2c9ae25f4a13dec3aef540fb7867b1e7465385bae9e5",
-    "animation-studio.css": "9ae83c954b6ef44e4a1b238425666e6066bb47d34e3585825421579b244af226",
-    "animation-studio.html": "12e62fb979fd749b018addeaaa3a966516f85088f59a23083c08695460ff7ae9",
+    "animation-studio.css": "d7d8cef7d7e465839abd2c9251ca281880b1aedd0b327ed464136b4f3392e2b9",
+    "animation-studio.html": "eb942330e30262551c419b060e2abc63c105d1155d35e9f1787d69bbaa2f27fc",
     "animation-studio.js": "fdb19f26a4c597087ea3b84251b4052d3b6b340a647e2fc8612bdcd26327a749",
     "animations/guardian-calm-idle-review.png": "84c0044ad903385b29de1bb6b025ad6424f243336f1816ed5496753cda64ab8a",
     "animations/guardian-calm-idle-v1-BALANCED-0.webp": "0eedc748398cbb8ba5807dac2f569f3f516f3126851418499346287dcdb81282",
@@ -50,6 +50,9 @@
     "assets/custom/atlantis-reel-frame.webp": "c64d333b2bceb4ab8441ed2857cff03562b1ad450f2f85ccafb85586792f0a83",
     "assets/custom/control-water-alpha11.webp": "8f18b53eedc2bf9b5d64ed2e407014eda4217b2c8fb5a20f7d6c0ef30cc8176d",
     "assets/custom/xdplay-logo-locked.webp": "7b63ebe9fc985032b7fb6d862c01d052add3b1a1b5c648cec076d1e8d2617e08",
+    "assets/posters/ocean-loop.webp": "26c8e40a0059a3ecc1ba09c5bbe03a2c940f8b574898c93ed9505822a63122fe",
+    "assets/posters/relic-light.webp": "8e0a5ceb034294b7d9c09ebbb30dac63654beea84a649533681a9d88c2c8959b",
+    "assets/posters/splash-cinematic.webp": "8a48bb3cb41f2dbb37c33eb6e4e8fdd4bb282bf6344f837250a4f10813d121e5",
     "assets/splash/atlantis-loading-alpha10.webp": "712491e7df0548f86634475ed21d85c00aa76c1d7bd66caff709b1b6fb34aa43",
     "assets/splash/atlantis-play-gold-alpha16.webp": "acb218b718e52e24029f51f7590a7b54f7388a58a8673524a609dd7aac6e17ac",
     "assets/symbols/amethyst.png": "c7b83acc85bd8ad4003cc82b0e8ea4442bc2c4d16f4c2c7ddc93e821ae72c338",
@@ -109,7 +112,7 @@
     "splash-preview.html": "69c1ae2cd8e0eb7539c0969330a24201a3e8939d11a190edb0c8ca81a3559a5a",
     "symbol-animation.js": "1934cfb8bd5127e68f62332fec1a198e71c94dbd52f3a177a628cad2c2b8b348"
   },
-  "assetManifestVersion": "alpha22.1",
+  "assetManifestVersion": "alpha24.1",
   "sourceCommit": "27dd5f6b49eaa86b35d1dbc35384627f3a6e5f27afc8e8062677066d477497b2",
-  "visualRefinement": "alpha24.1"
+  "visualRefinement": "alpha24.1-unified-editor-dna"
 }

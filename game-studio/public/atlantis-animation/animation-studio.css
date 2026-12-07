@@ -99,3 +99,8 @@ audio{width:100%}
   .field input,.field select{width:58%}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+.atl-animation-brand-row{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.atl-animation-brand-row img{display:block;width:104px;height:35px;object-fit:contain;object-position:left center}
+.atl-animation-brand-row span{color:var(--atl-cyan);font-size:10px;font-weight:800;letter-spacing:.17em}
+.atl-animation-brand h1{margin-top:2px}
