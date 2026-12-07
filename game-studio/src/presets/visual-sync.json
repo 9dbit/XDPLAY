@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0-alpha.22",
+  "version": "0.1.0-alpha.23",
   "sourceBaseline": "452299038c0d0f7e65fdcfa85a9d4ae6b956d99485c90c4e44b7ebfe627d87af",
   "rendererSHA256": "e6bb44f958a536ba8856369deb37b4296b015f7b2c8847ec2773890f0e0e4765",
   "styleSHA256": "7e46d554eb75552ea578d84d039bccc7baa42dd2bb7098330e3ec30361a574aa",
@@ -28,6 +28,17 @@
     "animations/ocean-core-awakening-v1-HIGH-0.webp": "ffd3ec49487a7b8870c74478d7aff4e64f7181905e02ab83030b754ac97d73db",
     "animations/ocean-core-awakening.json": "da65e61a8d18d162935f1c2785f8bbc66e5d48692e6c8ad2f8bbab6af5be055e",
     "animations/project.json": "9f2a5beb693152af119b53ca70eee797f61e06b6095dc98b153cda48b37cb32e",
+    "assets/alpha23/fish-1.webp": "8201734b145655c3af5b46f5a1e5b75c30393aec79cab3248cf3924226defb4b",
+    "assets/alpha23/fish-2.webp": "db975858fb259fc47e432b0408f2cffc2c67821b892ecb2b043bec4a5e0d8e46",
+    "assets/alpha23/fish-3.webp": "a5f4b30349609a4545ec7357145de2ab293f3794edb18ba4522164071e4496f6",
+    "assets/alpha23/frame-1.webp": "8879521c00d711e45eb82f4e434087a895a0c8d934dda04969f0ceea3b2fc94b",
+    "assets/alpha23/frame-2.webp": "e14a93dbc2961afb76345b17cca094ce4073affc8e8e8d353513939e1834ac9f",
+    "assets/alpha23/frame-3.webp": "82cc80e12722f593b10789c2cde2b260bfd320cb917854759fe194849c58ed71",
+    "assets/alpha23/gold-panel.webp": "a0058d2fe9eee34408beb5890df4b3925f8160d9990ecf36427ef6d52dcea144",
+    "assets/alpha23/light-1.webp": "04129ccb2a4357502d8e31b95b8565999675230517616e03954de4890c7ef863",
+    "assets/alpha23/light-2.webp": "b4373779876287bbc2e2c151dfc0c6e40d35543c887cbf9e00ebe902864edc6b",
+    "assets/alpha23/light-3.webp": "062677bfa1e0e6ae309d864c935d937ef0b16a185ac80bc048c7e4566f73ce9c",
+    "assets/alpha23/water-plate.webp": "7d509308d0740228851dbb5012225c6efcd61ede4d3d5477c74b74ef560c4964",
     "assets/audio/atlantis_abyss_loop.wav": "5cd5cca51afde3d95071881a4399339ec2427ae53a54fe5a0cbf0d30a893b0d9",
     "assets/cinematic/atlantis-ocean-extended-alpha17.mp4": "b1907bed62028892295f5b48a3f5d04f4fb82e5dca0ad8c40bf1018db2d77913",
     "assets/cinematic/atlantis-splash-alpha15.mp4": "fe08cabbc3085ed6cb03b0a749d3a4d4638c387f0a449ceb84a29d9e8bde301c",
@@ -81,10 +92,12 @@
     "assets/ui/turbo.webp": "5d54c5d12666593a28fbee840ddb563d14c17da3a7489ed9e4e0522b40144bb1",
     "assets/ui/win_banner.webp": "1e02dbead25516dccd5e8c757ac029de0b605cdb7a2be8376e79a8534170a255",
     "atlantis-cinematic.css": "49e1413cfa2812f7b527f59a3221df2d11f1c76b3a8d8b800e877251aecaa1cf",
-    "atlantis-cinematic.js": "02c989a643f7bbfb690cda7f73e1f5cbd84257a36b87433412e24aae11c3c453",
+    "atlantis-cinematic.js": "64fe206a6f4e8563fc1c0f78bfa798c9ad4bb5210bf19359d66960f7c2671cf1",
     "atlantis-fx.js": "ef741d3a0bcf30578f650c099489558545356342f310ecf9973b54da9340c342",
-    "atlantis-motion.css": "add9040050b3b7c9692ac837071e64983418e8c50416227e61f6cc4113d97371",
+    "atlantis-motion.css": "51a52d5a7d002df33e92beb084ebaef41b78fe40f2ed0e4dcc6d0136a2b7281a",
     "atlantis-motion.js": "362945500c989c071f29bfd4640ff7388e98b654d7950c805c6824b1432ca2b0",
+    "atlantis-refinement.css": "52004cc9df36a507c9a7ef291ba0f332a50a9d8a2c1c5708ea01dd4b39b0c8fd",
+    "atlantis-refinement.js": "1a763a82fffc9c93aea62b6c370a3daa6bbee6fa6a2209be1629b654b1f1c6ed",
     "atlantis.css": "61ade1c1802d1ae4338a0558e7368bb86212bf19398040d0f2c3916a033704c3",
     "cinematic-player.js": "563ada1ba374f88fe7f5516e45f13dd4465870cbe1427459af5fa0325def5161",
     "cinematic.css": "09662ff6a25a8cdf55141d6bbe665af44b8f74e22ea96396332e0f8807ebe237",
@@ -95,5 +108,6 @@
     "symbol-animation.js": "1934cfb8bd5127e68f62332fec1a198e71c94dbd52f3a177a628cad2c2b8b348"
   },
   "assetManifestVersion": "alpha22.1",
-  "sourceCommit": "353cb4cc1c92eac0ae6d643e18fea959b52280ae4271610e972706a6d89f73dc"
+  "sourceCommit": "043ae1bfb260f4ed15726fc9ceef80352b01809888c7c87e4fe59caad3e59f70",
+  "visualRefinement": "alpha23.1"
 }

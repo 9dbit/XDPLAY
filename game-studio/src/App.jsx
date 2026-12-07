@@ -1,5 +1,6 @@
 import './presets/cinematic.css';
 import './presets/reel-motion.css';
+import './presets/atlantis-refinement.css';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
 import cinematicManifest from './presets/animation-manifest.json';
 import { validateAtlantisAnimation } from './presets/atlantis.js';
@@ -52,7 +53,7 @@ const safeLoad = () => {
       const oldById = new Map(p.layers.map(l => [l.id, l]));
       if (fresh.layers.some(l => !oldById.has(l.id))) return fresh;
       return { ...p, animation:p.animation?validateAtlantisAnimation(p.animation):fresh.animation,spinMotion:normalizeAtlantisSpinMotion(p.spinMotion), layers: fresh.layers.map(f => ({
-        ...oldById.get(f.id), asset: f.asset, src: f.src, caption: f.caption,
+        ...oldById.get(f.id), ...(window.AtlantisRefinementCanMigrate?.(p.layers)?window.AtlantisRefinementLegacyRect?.(oldById.get(f.id),f)||{}:{}), asset: f.asset, src: f.src, caption: f.caption,
         type: f.type, atlas: f.atlas, initialGrid: f.initialGrid, engineCircle: f.engineCircle, engineW:f.engineW,engineH:f.engineH
       })) };
     }
@@ -98,7 +99,7 @@ function AtlantisMotionGuardian({layer}) {
   },[layer.src]);
   return <div ref={host} className="atlantis-motion-guardian"><img ref={img} alt={layer.name} draggable={false} className="stage-image" src={layer.src}/></div>;
 }
-function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion, spinMode, onSelect, onPointerDown, onPointerMove, onPointerUp }) {
+function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion, spinMode, frameRows, onSelect, onPointerDown, onPointerMove, onPointerUp }) {
   const rect = getRect(layer, device);
   if (!layer.visible) return null;
   const style = {
@@ -121,6 +122,8 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
     </div>;
   } else if (layer.type === "button") {
     view = <div className="game-button" style={{ background: layer.fill }}>{layer.text || "BUTTON"}</div>;
+  } else if (layer.type === "image" && isAtlantis && layer.id==="reelframe" && frameRows?.every(n=>n>=0)) {
+    view=<div className="atl-frame-slices" style={{gridTemplateRows:frameRows.map(n=>n+"px").join(" ")}}>{[1,2,3].map(i=><img key={i} alt="" draggable={false} src={import.meta.env.BASE_URL+"atlantis-animation/assets/alpha23/frame-"+i+".webp"}/>)}</div>;
   } else if (layer.type === "image") {
     view = <>{isAtlantis&&layer.id==="guardian"?<AtlantisMotionGuardian layer={layer}/>:isAtlantis&&layer.id==="sky"?<AtlantisOceanPreview layer={layer}/>:<img alt={layer.name} draggable={false} className="stage-image" src={layer.src} />}{layer.caption&&<span className="atlantis-layer-caption">{layer.caption}</span>}</>;
   } else {
@@ -186,6 +189,7 @@ function App() {
   const [spinIteration, setSpinIteration] = useState(0);
   const [spinMode,setSpinMode]=useState("normal");
   const [splashPreview,setSplashPreview]=useState(false);
+  const [noticePreview,setNoticePreview]=useState("none");
   useEffect(()=>{const receive=e=>{if(e.origin===location.origin&&e.source===document.getElementById("atlSplashPreview")?.contentWindow&&e.data?.type==="xdplay-splash-close"){setSplashPreview(false);setPreview(true);}};window.addEventListener("message",receive);return()=>window.removeEventListener("message",receive);},[]);
   const [assetInfo, setAssetInfo] = useState("");
   const [audioFiles, setAudioFiles] = useState(()=>isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{});
@@ -361,7 +365,7 @@ function App() {
       <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
-        {isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" aria-label="Play or pause motion preview" onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?"Pause motion":"Play motion"}</button>{!motionPlaying&&<label className="atlantis-motion-scrub">Frame {motionFrame+1}/24 <input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>setMotionFrame(Number(e.target.value))}/></label>}<button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}
+        {isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" aria-label="Play or pause motion preview" onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?"Pause motion":"Play motion"}</button>{!motionPlaying&&<label className="atlantis-motion-scrub">Frame {motionFrame+1}/24 <input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>setMotionFrame(Number(e.target.value))}/></label>}<button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="jackpot">Jackpot</option><option value="bonus">Bonus</option><option value="win">Win</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}
         <Button title="Export project JSON" onClick={exportProject}><Save size={17}/></Button>
         <button className={"preview-toggle " + (preview ? "playing" : "")} onClick={() => setPreview(v => !v)}>{preview ? <Square size={14}/> : <Play size={14}/>} {preview ? "Edit" : "Preview"}</button>
       </div>
@@ -401,7 +405,9 @@ function App() {
         <div className="canvas-viewport" ref={viewportRef} style={gridStyle}>
           <div className="stage-outer" style={{ width: stageSize.width * canvas.zoom / 100, height: stageSize.height * canvas.zoom / 100 }}>
             <div className={"game-stage"+(isAtlantis?" atlantis-stage":"")} data-atl-motion-paused={isAtlantis&&!motionPlaying?"true":"false"} style={{...stageStyle,...(isAtlantis&&!motionPlaying?{"--atl-motion-x":(motionFrame%6*20)+"%","--atl-motion-y":(Math.floor(motionFrame/6)*100/3)+"%"}:{})}}>
-              {project.layers.map(l => <GameLayer key={l.id} layer={l} selected={selection === l.id} preview={preview} device={device} spinIteration={spinIteration} spinMotion={project.spinMotion} spinMode={spinMode} onSelect={setSelection} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd}/>)}
+              {isAtlantis&&<div className="atl-editor-ground" aria-hidden="true"/>}
+              {project.layers.map(l => <GameLayer key={l.id} layer={l} selected={selection === l.id} preview={preview} device={device} spinIteration={spinIteration} spinMotion={project.spinMotion} spinMode={spinMode} frameRows={isAtlantis?window.AtlantisRefinement.frameRows(project.layers.find(x=>x.id==="reels").mobile,project.layers.find(x=>x.id==="reelframe").mobile):null} onSelect={setSelection} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd}/>)}
+              {isAtlantis&&noticePreview!=="none"&&!splashPreview&&<div className="win-toast atl-notice-preview" data-kind={noticePreview} aria-label="Static visual notice example"><small>{noticePreview.toUpperCase()}</small><strong>PREVIEW</strong></div>}
               {isAtlantis&&splashPreview&&<iframe id="atlSplashPreview" title="Existing Atlantis cinematic splash" className="atl-editor-splash-frame" src={import.meta.env.BASE_URL+"atlantis-animation/splash-preview.html"}/>}
               {preview && !splashPreview && <button title="Demonstrate reel visuals only. Not a real spin." className="preview-spin-overlay" style={{ left: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).x, top: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).y, width: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).width, height: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).height }} onClick={() => setSpinIteration(n => n + 1)} /> }
             </div>

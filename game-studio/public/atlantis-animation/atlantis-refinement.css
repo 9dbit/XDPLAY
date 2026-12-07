@@ -1,0 +1,35 @@
+/* Original Atlantis raster composition: independent ambience, no SVG. */
+.atl-independent-ocean{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden;container-type:inline-size;isolation:isolate;opacity:0}
+.atl-independent-ocean[data-ready=true]{opacity:1}
+.atl-independent-ocean[data-paused=true]{display:none!important}
+.atl-water-plate{position:absolute;top:0;left:0;width:100%;height:10.834236%;object-fit:fill;pointer-events:none;max-width:none}
+.atl-ocean-ray{position:absolute;top:0;width:49%;height:29%;object-fit:fill;pointer-events:none;mix-blend-mode:screen;opacity:.15;transform-origin:50% 0;animation:atl-shaft-breathe 13s ease-in-out infinite}
+.atl-ocean-ray.ray-1{left:6%;animation-delay:-1s;transform:rotate(-7deg)}
+.atl-ocean-ray.ray-2{left:25%;animation-delay:-5.3s;transform:rotate(4deg)}
+.atl-ocean-ray.ray-3{left:45%;animation-delay:-9.6s;transform:rotate(10deg)}
+@keyframes atl-shaft-breathe{0%,100%{opacity:.09}42%{opacity:.75}70%{opacity:.27}}
+.atl-fish-track{position:absolute;left:0;top:var(--fish-top);width:var(--fish-width);display:block;opacity:1;animation-duration:var(--fish-duration);animation-delay:var(--fish-delay);animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform;pointer-events:none}
+.atl-fish-track.right{animation-name:atl-fish-across-right}
+.atl-fish-track.left{animation-name:atl-fish-across-left}
+.atl-fish-art{display:block;width:100%;height:auto;max-width:none;animation:atl-fish-bob 5.8s ease-in-out infinite;transform-origin:center}
+.atl-fish-track:nth-last-child(2) .atl-fish-art{animation-delay:-2s}
+@keyframes atl-fish-across-right{from{transform:translate3d(-110%,0,0)}to{transform:translate3d(calc(100cqw + 3px),0,0)}}
+@keyframes atl-fish-across-left{from{transform:translate3d(calc(100cqw + 3px),0,0)}to{transform:translate3d(-110%,0,0)}}
+@keyframes atl-fish-bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(2.5px) rotate(1deg)}}
+.atl-frame-slices{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);pointer-events:none;overflow:hidden}
+.atl-frame-slices img{width:100%;height:100%;min-height:0;object-fit:fill;display:block}
+.atlantis-refined[data-atl-square=true] .atl-shared-reels .symbol,.atlantis-stage .atl-shared-reels .symbol{max-width:94%;max-height:94%}
+.atlantis-refined[data-atl-square=true] .tile:not([data-symbol=scatter]) .symbol,.atlantis-stage .tile:not([data-symbol=scatter]) .symbol{width:92%;height:92%}
+/* Reuse the approved gold/blue panel, retaining the existing notice semantics. */
+.win-toast[data-kind]{background:#071c2c;border:0;border-radius:0;box-shadow:none;border-image:url('assets/alpha23/gold-panel.webp') 13 45 13 45 fill stretch;border-style:solid;border-width:10px 24px;padding:1.4cqw 2cqw;min-height:0}
+.win-toast[data-kind] small{color:#ffe0a0;font:700 clamp(11px,2.8cqw,15px)/1.2 Georgia,serif;letter-spacing:.04em;text-wrap:balance}
+.win-toast[data-kind] strong{color:#fff3d0;font:700 clamp(16px,6cqw,30px)/1.15 Georgia,serif;margin-top:.8cqw;overflow-wrap:anywhere}
+.win-toast[data-kind=bonus]::before{content:none;display:none}
+.win-toast[data-kind=multiplier]{left:24%;right:24%}
+@media(prefers-reduced-motion:reduce){.atl-independent-ocean{display:none!important}.atl-fish-track,.atl-fish-art,.atl-ocean-ray{animation:none!important}}
+
+/* Maintain the master scene's subtle background reflections and independently animated light. */
+.atlantis-refined .published-layer[data-layer=sky] .atl-water-plate{animation:none;transform:none}
+.atlantis-stage .atl-notice-preview{position:absolute;z-index:160;left:13%;right:13%;top:41%;text-align:center;pointer-events:none}
+.atlantis-stage .atl-notice-preview[data-kind=multiplier]{left:24%;right:24%}
+.atl-notice-preview[hidden]{display:none!important}

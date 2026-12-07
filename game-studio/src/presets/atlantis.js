@@ -14,6 +14,7 @@ export const normalizeAtlantisSpinMotion=motion=>Object.fromEntries(Object.entri
 export const atlantisAudioUrl=base+'audio/atlantis_abyss_loop.wav';
 export const symbolAssets=Object.fromEntries(Object.entries(manifest.symbols).map(([k,v])=>[k,base+v.asset]));
 const circle=l=>l.id==='spinbutton'||(l.kind==='circle'&&['autobtn','turbobtn'].includes(l.id)&&!['ui/auto_pill.webp','ui/speed_pill.webp'].includes(l.asset));
+import './atlantis-refinement.js';
 const rect=l=>{const w=l.w*sx;const h=circle(l)?w:l.h*sy;return {x:l.x*sx,y:circle(l)?(l.y+l.h/2)*sy-h/2:l.y*sy,width:w,height:h};};
 const captions={spinbutton:'SPIN',buybtn:'BUY SPIN',antebtn:'BONUS BOOSTER'};
 const boundText=new Set(['winamount','credits','betlabel']);
@@ -42,8 +43,10 @@ export function importAtlantisProject(input,brand){
  return createAtlantisDraft(brand,project);
 }
 export function createAtlantisDraft(brand,project=baseProject){
+ const originalRects=Object.fromEntries(project.layers.map(l=>[l.id,rect(l)]));
+ const square=window.AtlantisRefinement.squareLayout(originalRects);
  const layers=project.layers.map(l=>{
-  const r=rect(l),type=l.kind==='grid'?'reels':l.asset?'image':l.kind==='text'?'text':'button';
+  const r=square?.[l.id]||originalRects[l.id],type=l.kind==='grid'?'reels':l.asset?'image':l.kind==='text'?'text':'button';
   return {id:l.id,name:l.name,type,...r,mobile:{...r},opacity:l.opacity,visible:l.visible,locked:l.locked,fill:l.kind==='grid'?'#06101c':l.color||'#f5d18a',text:l.id==='credits'?project.credit.toLocaleString('en-US',{minimumFractionDigits:2}):l.id==='betlabel'?project.bet.toFixed(2):l.text||'',z:l.z,rotate:l.rotate,atlas:l.kind==='grid',asset:l.asset,src:assetMap[l.asset],caption:captions[l.id],fontSize:(l.font||40)*sx,initialGrid:baseProject.grid,engineCircle:circle(l),engineW:l.w,engineH:l.h};
  });
  return {spinMotion:normalizeAtlantisSpinMotion(project.spinMotion),animation:window.XDAnimationModel.validateProject(project.animation||animationDefault,animationManifest),gameId:ATLANTIS_GAME,adapterVersion:2,name:'Empire of Atlantis',canvas:{device:'mobile',grid:'clean',background:'#23252a',gridSize:24,gridOpacity:28,zoom:75,snap:false},layers,audio:project.tracks.map(t=>({id:t.id,name:t.name,volume:t.volume,muted:false})),economy:{minBet:.2,maxBet:300,paylines:0,reels:6,rows:5,targetRtp:0},brand:{...brand,name:'Empire of Atlantis',shortName:'Atlantis',color:'#cba45b',background:'#06101c',description:'Original Atlantean art. Virtual-credit visual preview only.'}};
@@ -71,3 +74,9 @@ export function exportAtlantisProject(draft){
 }
 
 export const validateAtlantisAnimation=p=>window.XDAnimationModel.validateProject(p,animationManifest);
+
+// Migrate untouched Alpha 22 default geometry; preserve custom drafts.
+const legacyRects={"reelframe":{"x":0,"y":200.3078625,"width":393,"height":419.07705625},"reels":{"x":23.985736111111112,"y":312.00018125,"width":345.9506222222222,"height":264.9231875},"winbanner":{"x":52.58449166666667,"y":259.38474375,"width":287.8310166666667,"height":45.23055},"winamount":{"x":82.96666666666667,"y":262.25625,"width":236.52777777777777,"height":39.05}};
+window.AtlantisRefinementLegacyRect=(old,fresh)=>{const r=legacyRects[fresh.id];if(!r||!old.mobile||!Object.keys(r).every(k=>Math.abs(old.mobile[k]-r[k])<.05))return null;return {...fresh.mobile,mobile:{...fresh.mobile}};};
+
+window.AtlantisRefinementCanMigrate=layers=>Object.entries(legacyRects).every(([id,r])=>{const l=layers.find(x=>x.id===id);return l?.mobile&&Object.keys(r).every(k=>Math.abs(l.mobile[k]-r[k])<.05);});

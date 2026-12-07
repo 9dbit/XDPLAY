@@ -15,7 +15,7 @@
     "rows": 5
   },
   "virtualCreditsOnly": true,
-  "sourceCommit": "353cb4cc1c92eac0ae6d643e18fea959b52280ae4271610e972706a6d89f73dc",
+  "sourceCommit": "043ae1bfb260f4ed15726fc9ceef80352b01809888c7c87e4fe59caad3e59f70",
   "symbols": {
     "crown": {
       "name": "Atlantean Warrior Helmet",
@@ -124,7 +124,7 @@
     "motion_guardian": "controls/motion_guardian.webp",
     "motion_trident_glint": "controls/motion_trident_glint.webp"
   },
-  "artRevision": "alpha22-unified",
+  "artRevision": "alpha23-unified",
   "referenceSHA256": "159d02824fb155db82b884eab2d015ed10a47898fa375e98fe7b1e8e73b5e649",
   "motion": {
     "version": 1,
@@ -151,5 +151,61 @@
     "fps": 24,
     "durationMs": 5000,
     "playback": "loop"
+  },
+  "ambient": {
+    "fishLanes": 3,
+    "independentLightShafts": 3,
+    "assets": {
+      "fish-1.webp": {
+        "sha256": "8201734b145655c3af5b46f5a1e5b75c30393aec79cab3248cf3924226defb4b",
+        "bytes": 7928
+      },
+      "fish-2.webp": {
+        "sha256": "db975858fb259fc47e432b0408f2cffc2c67821b892ecb2b043bec4a5e0d8e46",
+        "bytes": 5406
+      },
+      "fish-3.webp": {
+        "sha256": "a5f4b30349609a4545ec7357145de2ab293f3794edb18ba4522164071e4496f6",
+        "bytes": 2788
+      },
+      "frame-1.webp": {
+        "sha256": "8879521c00d711e45eb82f4e434087a895a0c8d934dda04969f0ceea3b2fc94b",
+        "bytes": 242268
+      },
+      "frame-2.webp": {
+        "sha256": "e14a93dbc2961afb76345b17cca094ce4073affc8e8e8d353513939e1834ac9f",
+        "bytes": 90862
+      },
+      "frame-3.webp": {
+        "sha256": "82cc80e12722f593b10789c2cde2b260bfd320cb917854759fe194849c58ed71",
+        "bytes": 106046
+      },
+      "gold-panel.webp": {
+        "sha256": "a0058d2fe9eee34408beb5890df4b3925f8160d9990ecf36427ef6d52dcea144",
+        "bytes": 19820
+      },
+      "light-1.webp": {
+        "sha256": "04129ccb2a4357502d8e31b95b8565999675230517616e03954de4890c7ef863",
+        "bytes": 9448
+      },
+      "light-2.webp": {
+        "sha256": "b4373779876287bbc2e2c151dfc0c6e40d35543c887cbf9e00ebe902864edc6b",
+        "bytes": 9494
+      },
+      "light-3.webp": {
+        "sha256": "062677bfa1e0e6ae309d864c935d937ef0b16a185ac80bc048c7e4566f73ce9c",
+        "bytes": 8918
+      },
+      "water-plate.webp": {
+        "sha256": "7d509308d0740228851dbb5012225c6efcd61ede4d3d5477c74b74ef560c4964",
+        "bytes": 217070
+      }
+    },
+    "frameCuts": [
+      0,
+      242,
+      816,
+      908
+    ]
   }
 }

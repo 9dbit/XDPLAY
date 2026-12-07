@@ -38,7 +38,7 @@
       const sky=document.querySelector('.game .published-layer[data-layer="sky"]');
       const still=sky?.querySelector('img');
       const original=still&&/\/assets\/custom\/atlantis-background\.webp$/.test(new URL(still.getAttribute('src')||'',location.href).pathname);
-      if(original&&sky!==oceanLayer?.host){oceanLayer?.show(false);oceanLayer=create(sky,'atlantis-ocean-extended-alpha17.mp4','ocean',true);}
+      if(original&&sky!==oceanLayer?.host){oceanLayer?.show(false);oceanLayer=create(sky,'atlantis-ocean-extended-alpha17.mp4','ocean',true);window.AtlantisRefinement?.mountOcean(sky,n=>'assets/alpha23/'+n);}
       oceanLayer?.show(allowed&&!!original);
     }else oceanLayer?.show(false);
   }

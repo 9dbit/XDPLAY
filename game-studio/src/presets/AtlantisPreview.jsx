@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import './ambient-loop.js';
+import './atlantis-refinement.js';
 const root=import.meta.env.BASE_URL+'atlantis-animation/assets/';
 const symbols=['crown','hourglass','ring','chalice','ruby','amethyst','topaz','emerald','sapphire','scatter','orb'];
 const art=Object.fromEntries(symbols.map(x=>[x,x]));
@@ -28,12 +29,13 @@ export function AtlantisOceanPreview({layer}){
  const ref=useRef(null),[ready,setReady]=useState(false);
  useEffect(()=>{
   const v=ref.current,stage=v.closest('[data-atl-motion-paused]'),mq=matchMedia('(prefers-reduced-motion: reduce)');
+  const cleanupOcean=window.AtlantisRefinement.mountOcean(v.parentElement,n=>root+'alpha23/'+n);
   const allowed=()=>!document.hidden&&!mq.matches&&!navigator.connection?.saveData&&stage?.dataset.atlMotionPaused!=='true';
   const recovery=window.AtlantisAmbientLoop.attach(v,{allowed,onFailure:()=>setReady(false)});
   const sync=()=>{if(!allowed()){recovery.cancel();v.pause();setReady(false);return;}v.play().catch(()=>setReady(false));};
   const observer=new MutationObserver(sync);if(stage)observer.observe(stage,{attributes:true,attributeFilter:['data-atl-motion-paused']});
   document.addEventListener('visibilitychange',sync);mq.addEventListener('change',sync);navigator.connection?.addEventListener?.('change',sync);sync();
-  return()=>{recovery.dispose();observer.disconnect();document.removeEventListener('visibilitychange',sync);mq.removeEventListener('change',sync);navigator.connection?.removeEventListener?.('change',sync);v.pause();};
+  return()=>{cleanupOcean();recovery.dispose();observer.disconnect();document.removeEventListener('visibilitychange',sync);mq.removeEventListener('change',sync);navigator.connection?.removeEventListener?.('change',sync);v.pause();};
  },[layer.src]);
  return <><img alt={layer.name} draggable={false} className="stage-image atl-editor-ocean-still" src={layer.src}/><video ref={ref} className="atl-editor-ocean-video" data-ready={ready} src={root+'cinematic/atlantis-ocean-extended-alpha17.mp4'} muted playsInline loop preload="metadata" aria-hidden="true" onPlaying={()=>setReady(true)} onError={()=>setReady(false)}/></>;
 }
