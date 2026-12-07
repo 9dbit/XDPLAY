@@ -1,0 +1,14 @@
+import React,{useState} from "react";
+import {PROJECTS,CATALOG_SOURCE,isEditable,studioRoute} from "./projectRegistry.js";
+export function ProjectHub({requested=""}){
+ const [query,setQuery]=useState("");const [filter,setFilter]=useState("all");
+ const visible=PROJECTS.filter(p=>p.name.toLowerCase().includes(query.toLowerCase().trim())&&(filter==="all"||(filter==="ready"?isEditable(p):p.state==="pending")));
+ return <div className="app-shell studio-shell project-hub"><header className="app-top"><div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div><span className="hub-status">Local visual workspace</span></header>
+ <main className="project-hub-main"><div className="hub-heading"><div><span className="hub-eyebrow">WORKSPACE / PROJECTS</span><h1>Game projects</h1><p>Open an available visual adapter. Catalog entries are not editable until their adapter is verified.</p></div><span className="soft-tag">ALPHA 25.1</span></div>
+ {requested&&<p className="hub-notice" role="status">No verified editor adapter for {requested}. Choose an available project below.</p>}
+ <div className="hub-notice">Local candidate only. Project storage and revisions are browser-local. Private access is not configured.</div>
+ <div className="hub-filters"><input aria-label="Search projects" placeholder="Search projects..." value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filter projects" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All projects</option><option value="ready">Available editors</option><option value="pending">Adapter pending</option></select><span>{visible.length} projects</span></div>
+ <div className="project-cards">{visible.map(p=><article className="project-card" key={p.id} data-project-id={p.id}><div className="project-cover">{p.cover?<img src={p.cover} alt="" loading="lazy"/>:<div className="project-template-cover"><span>LOCAL TEMPLATE</span><strong>Cyber Punk</strong></div>}</div><div className="project-card-body"><span className={"project-state "+p.state}>{p.state==="editable"?"Visual adapter ready":p.state==="template"?"Local template":"Adapter pending"}</span><h2>{p.name}</h2><p>{p.kind}{p.layers?" / "+p.layers+" base layers":""}{p.assets?" / "+p.assets+" assets":""}</p>{isEditable(p)?<a className="primary-button hub-open" href={studioRoute(p.id)} aria-label={"Open "+p.name}>Open project</a>:<button className="hub-disabled" disabled>Adapter required</button>}</div></article>)}</div>
+ {visible.length===0&&<p className="hub-empty">No matching projects.</p>}
+ <details className="hub-source"><summary>Catalog source & scope</summary><p>{CATALOG_SOURCE}. Atlantis and Cyber Punk are existing Studio presets. Other games require a verified manifest and adapter; this is not a live operator registry.</p></details></main></div>;
+}

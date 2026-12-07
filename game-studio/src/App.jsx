@@ -4,6 +4,9 @@ import './presets/atlantis-refinement.css';
 import './presets/atlantis-celebration.css';
 import atlantisAssetManifest from './presets/atlantis-assets.json';
 import atlantisOG from './presets/atlantis-og.json';
+import {PROJECTS,isEditable,studioRoute} from './projectRegistry.js';
+import {ComponentTree,ComponentDetails,RevisionPanel} from './ProjectComponents.jsx';
+import {listRevisions,saveRevision,deleteRevision,snapshotVisual,restoreVisual} from './visualRevisions.js';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
 import cinematicManifest from './presets/animation-manifest.json';
 import { validateAtlantisAnimation } from './presets/atlantis.js';
@@ -221,6 +224,9 @@ function App() {
   const [motionPlaying,setMotionPlaying]=useState(true);
   const [motionFrame,setMotionFrame]=useState(0);
   const [project, setProject] = useState(safeLoad);
+  const projectId=isAtlantis?ATLANTIS_GAME:"cyber-punk";
+  const [revisions,setRevisions]=useState(()=>listRevisions(projectId));
+  const [revisionMessage,setRevisionMessage]=useState("");
   const [tab, setTab] = useState("visual");
   const [sidebar, setSidebar] = useState("layers");
   const [selection, setSelection] = useState(isAtlantis ? "spinbutton" : "spin");
@@ -343,7 +349,7 @@ function App() {
   const importImage = (file) => {
     if(isAtlantis){setAssetInfo("Use Atlantis engine Studio to replace artwork; this adapter exports layout only.");return;}
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 1024 * 1024) {
+    if (!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type) || file.size > 1024 * 1024) {
       setAssetInfo("Only images up to 1 MB can be added to this browser-local draft."); return;
     }
     const reader = new FileReader();
@@ -400,7 +406,7 @@ function App() {
   return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
-      <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
+      <a className="project-home" href="/?view=projects">Projects</a><div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={projectId} onChange={e=>{location.href=studioRoute(e.target.value);}}>{PROJECTS.map(p=><option key={p.id} value={p.id} disabled={!isEditable(p)}>{p.name}{!isEditable(p)?" (adapter pending)":""}</option>)}</select></div>
       <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
@@ -418,13 +424,8 @@ function App() {
       <aside className={"editor-panel left-panel"+(sidebar==="assets"?" has-asset-browser":"")}>
         <div className="panel-tabs"><button className={sidebar === "layers" ? "current" : ""} onClick={() => setSidebar("layers")}><Layers3 size={15}/> Layers</button><button className={sidebar === "assets" ? "current" : ""} onClick={() => setSidebar("assets")}><ImageIcon size={15}/> Assets</button></div>
         {sidebar === "layers" ? <>
-          <GroupTitle>SCENE GRAPH <button className="mini-button" onClick={() => addLayer("text")}><Plus size={13}/> Add</button></GroupTitle>
-          <div className="layer-list">{[...project.layers].reverse().map(l => <div key={l.id} className={"layer-row " + (selection === l.id ? "chosen" : "")} onClick={() => setSelection(l.id)}>
-            {l.type === "image" ? <ImageIcon size={15}/> : l.type === "text" ? <FileCode2 size={15}/> : <Layers3 size={15}/>}
-            <span>{l.name}</span>
-            <button title={l.visible ? "Hide" : "Show"} onClick={e => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }); }}>{l.visible ? <Eye size={14}/> : <EyeOff size={14}/>}</button>
-            <button title={l.locked ? "Unlock" : "Lock"} onClick={e => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }); }}>{l.locked ? <Lock size={13}/> : <Unlock size={13}/>}</button>
-          </div>)}</div>
+          <GroupTitle>SCENE GRAPH {!isAtlantis&&<button className="mini-button" onClick={() => addLayer("text")}><Plus size={13}/> Add</button>}</GroupTitle>
+          <ComponentTree layers={project.layers} selection={selection} isAtlantis={isAtlantis} onSelect={setSelection} onPatch={patchLayer}/>
           <div className="subtle-label">Every UI element is independent; edit visuals without changing game mathematics.</div>
         </> : <>
           <GroupTitle>ASSET LIBRARY</GroupTitle>
@@ -473,7 +474,7 @@ function App() {
         </div>
         <GroupTitle>OBJECT INSPECTOR</GroupTitle>
         {!layer ? <div className="empty-inspector">Select a layer to edit its position, size, text, opacity and colors.</div> : <div className="inspector-section">
-          <div className="selected-name">{layer.name}<span>{layer.type}</span></div>
+          <div className="selected-name">{layer.name}<span>{layer.type}</span></div><ComponentDetails layer={layer} assetCatalog={isAtlantis?atlantisAssetManifest.assets:[]} isAtlantis={isAtlantis}/>
           <div className="inspector-grid">
             {["x", "y", "width", "height"].map(key => <Field key={key} label={key.toUpperCase()} type="number" value={getRect(layer, device)[key]} onChange={v => changeRect(key, Math.max(key === "width" || key === "height" ? 1 : -2000, v))}/>)}
           </div>
@@ -483,6 +484,7 @@ function App() {
           <div className="inspector-actions"><button onClick={() => patchLayer(layer.id, { locked: !layer.locked })}>{layer.locked ? <Unlock size={14}/> : <Lock size={14}/>} {layer.locked ? "Unlock" : "Lock"}</button><button onClick={removeLayer} disabled={layer.locked || isAtlantis}><Trash2 size={14}/> Remove</button></div>
           <div className="subtle-label">Editing the {device} layout. Position changes are saved independently for mobile.</div>
         </div>}
+        <RevisionPanel rows={revisions} message={revisionMessage} onSave={()=>{try{if(isAtlantis)exportAtlantisProject(project);setRevisions(saveRevision(projectId,snapshotVisual(project,isAtlantis)));setRevisionMessage("Visual snapshot saved locally.");}catch(e){setRevisionMessage(e.message);}}} onRestore={r=>{try{const next=restoreVisual(project,r.visual,isAtlantis);if(isAtlantis)exportAtlantisProject(next);commit(next);setSelection(next.layers.some(l=>l.id===selection)?selection:next.layers[0]?.id);setRevisionMessage("Snapshot restored to local draft.");}catch(e){setRevisionMessage(e.message);}}} onDelete={id=>{try{setRevisions(deleteRevision(projectId,id));setRevisionMessage("Snapshot deleted.");}catch(e){setRevisionMessage(e.message);}}}/>
       </aside>
     </div>}
     {tab === "audio" && <div className="simple-workspace">
