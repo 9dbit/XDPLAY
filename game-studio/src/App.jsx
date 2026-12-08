@@ -6,6 +6,8 @@ import atlantisAssetManifest from './presets/atlantis-assets.json';
 import atlantisOG from './presets/atlantis-og.json';
 import {listProjects,getProject,isCreated,isEditable,studioRoute,projectStorageKey} from './projectRegistry.js';
 import {makeVisualDraft} from './visualTemplate.js';
+import {createEconomyDraft,normalizeEconomy,economyExport} from './economyConfig.js';
+import {EconomyLab} from './EconomyLab.jsx';
 import {ComponentTree,ComponentDetails,RevisionPanel} from './ProjectComponents.jsx';
 import {listRevisions,saveRevision,deleteRevision,snapshotVisual,restoreVisual} from './visualRevisions.js';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
@@ -51,7 +53,7 @@ const INITIAL = {
 };
 const swatches = ["#111111", "#23252a", "#42454d", "#bfc3ca", "#f5f5f5", "#ffffff"];
 const reelSymbols = ["⚡", "💎", "🤖", "✦", "🔷", "🟣"];
-const defaultDraft = () => isAtlantis ? createAtlantisDraft(DEFAULT_BRAND) : isNewVisual ? makeVisualDraft(activeProject,DEFAULT_BRAND) : structuredClone(INITIAL);
+const defaultDraft = () => {const draft=isAtlantis?createAtlantisDraft(DEFAULT_BRAND):isNewVisual?makeVisualDraft(activeProject,DEFAULT_BRAND):structuredClone(INITIAL);return {...draft,economy:createEconomyDraft(draft.economy||{})};};
 const safeLoad = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -63,13 +65,13 @@ const safeLoad = () => {
       if (p.gameId !== ATLANTIS_GAME || p.adapterVersion !== 2 || p.layers.length !== fresh.layers.length) return fresh;
       const oldById = new Map(p.layers.map(l => [l.id, l]));
       if (fresh.layers.some(l => !oldById.has(l.id))) return fresh;
-      return { ...p, animation:p.animation?validateAtlantisAnimation(p.animation):fresh.animation,spinMotion:normalizeAtlantisSpinMotion(p.spinMotion), layers: fresh.layers.map(f => ({
+      return { ...p, economy:normalizeEconomy(p.economy), animation:p.animation?validateAtlantisAnimation(p.animation):fresh.animation,spinMotion:normalizeAtlantisSpinMotion(p.spinMotion), layers: fresh.layers.map(f => ({
         ...oldById.get(f.id), ...(window.AtlantisRefinementCanMigrate?.(p.layers)?window.AtlantisRefinementLegacyRect?.(oldById.get(f.id),f)||{}:{}), asset: f.asset, src: f.src, caption: f.caption,
         type: f.type, atlas: f.atlas, initialGrid: f.initialGrid, engineCircle: f.engineCircle, engineW:f.engineW,engineH:f.engineH
       })) };
     }
-    if(isNewVisual){if(p.gameId!==activeId||p.visualOnly!==true||p.template!==activeProject.template)return defaultDraft();return {...p,name:activeProject.name,economy:{},visualOnly:true,brand:{...p.brand,release:"sandbox"}};}
-    return p;
+    if(isNewVisual){if(p.gameId!==activeId||p.visualOnly!==true||p.template!==activeProject.template)return defaultDraft();return {...p,name:activeProject.name,economy:normalizeEconomy(p.economy),visualOnly:true,brand:{...p.brand,release:"sandbox"}};}
+    return {...p,economy:normalizeEconomy(p.economy)};
   } catch { return defaultDraft(); }
 };
 const int = (v, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
@@ -422,7 +424,7 @@ function App() {
       </div>
     </header>
     <nav className="workspace-tabs" aria-label="Studio sections">
-      {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ...(!isNewVisual?[["economy",ChartNoAxesCombined]]:[]), ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
+      {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ["economy",ChartNoAxesCombined], ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
       {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">V1 SANDBOX · NO LIVE GAME</div>
     </nav>
     {tab==="visual"&&isAtlantis&&<div className="scene-tools"><span>SCENE PREVIEW</span>{isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}</div>}
@@ -502,19 +504,7 @@ function App() {
         {audioFiles[t.id] ? <audio ref={el => { audioRefs.current[t.id] = el; }} controls src={audioFiles[t.id]}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
       </section>)}</div>
     </div>}
-    {!isNewVisual && tab === "economy" && <div className="simple-workspace economy-workspace">
-      <div className="workspace-intro"><div><h2>Economy & Math Lab</h2><p>Keep draft game parameters separate from visuals. These are not certified mathematical outcomes.</p></div><span className="soft-tag danger"><AlertTriangle size={14}/> NOT VERIFIED</span></div>
-      <section className="economy-card soft-panel"><GroupTitle>DRAFT GAME CONFIGURATION</GroupTitle><div className="economy-fields">
-        <Field label="Minimum bet" type="number" min={1} value={project.economy.minBet} onChange={v => patch("economy", { minBet: v })}/>
-        <Field label="Maximum bet" type="number" min={1} value={project.economy.maxBet} onChange={v => patch("economy", { maxBet: v })}/>
-        <Field label="Reels" type="number" min={1} value={project.economy.reels} onChange={v => patch("economy", { reels: v })}/>
-        <Field label="Rows" type="number" min={1} value={project.economy.rows} onChange={v => patch("economy", { rows: v })}/>
-        <Field label="Paylines" type="number" min={1} value={project.economy.paylines} onChange={v => patch("economy", { paylines: v })}/>
-        <Field label="Target RTP (%)" type="number" min={0} max={100} step={.1} value={project.economy.targetRtp} onChange={v => patch("economy", { targetRtp: v })}/>
-      </div></section>
-      <section className="economy-notice soft-panel"><AlertTriangle size={24}/><div><strong>Simulation not connected</strong><p>Target RTP is a design target, not measured RTP. No math model, RNG audit, or simulated-spin proof exists in this V1 editor. Production approval is blocked until independent math, security, wallet and performance tests pass.</p></div></section>
-      <button className="secondary-button" onClick={() => downloadBlob(new Blob([JSON.stringify(project.economy, null, 2)], { type: "application/json" }), "xdplay-economy-draft.json")}><Download size={15}/> Export draft configuration</button>
-    </div>}
+    {tab === "economy" && <EconomyLab project={project} onChange={economy=>setProject(p=>({...p,economy}))} onExport={()=>downloadBlob(new Blob([JSON.stringify(economyExport(project),null,2)],{type:"application/json"}),activeId+"-economy-design.json")}/>}
     {tab === "brand" && <BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })} isAtlantis={isAtlantis}/>}
     <footer className="app-status"><span><span className="status-dot"/> Studio V1 · isolated branch</span><span>{tab === "visual" ? device + " canvas · " + canvas.zoom + "% zoom" : names[tab]} </span><span>Browser-local draft · {window.location.hostname.endsWith(".up.railway.app") ? "Railway staging" : "Local preview"}</span></footer>
   </div>;
