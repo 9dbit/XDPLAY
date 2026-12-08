@@ -35,6 +35,7 @@ jobs:
         with:
           node-version: '24'
       - run: node --check reference-wallet/server.mjs && node --check reference-wallet/wallet.mjs && node --check reference-wallet/native-volume.mjs && node --check qualification/native-load.mjs && node --check qualification/evidence-gate.mjs
+      - run: npm ci --prefix reference-wallet --ignore-scripts
       - run: node --test --test-concurrency=1 provider-dashboard/test/native-volume.test.mjs reference-wallet/test/*.test.mjs qualification/test/*.test.mjs
       - name: Verify actual Linux bind mount, stacked mount and detach behavior
         run: sudo unshare --mount --propagation private "$(command -v node)" provider-dashboard/test/native-volume-mount-fixture.mjs

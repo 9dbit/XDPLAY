@@ -1,3 +1,4 @@
+import {createCoinPolicy} from './wetube-coins.mjs';
 import {randomUUID} from 'node:crypto';
 import {canonical, closedPeriod, comparePeriod, fault, iso, metrics, sha, walletEntries} from './game-zone-finance.mjs';
 
@@ -10,9 +11,9 @@ const views = {
 };
 const rights = {
   publish:['integration'],revoke:['revoker'],compare:['finance','wallet'],review:['approver'],
-  annotate:['finance','wallet'],contract:['finance'],currency:['finance'],invoice:['finance'],export:['exporter'],
+  annotate:['finance','wallet'],contract:['finance'],coin_source:['finance'],currency:['finance'],invoice:['finance'],export:['exporter'],
 };
-const expectedSchema='b7ab0e8d394110912d3f86e77be71fa5eb7d1863f638bc9c63bf7f0dcfe10a56';
+const expectedSchema='727df552588747ef9ef174a73a7a246d30956d21d230cc2c80bc5b09c45f1636';
 const uuid = value => typeof value==='string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value);
 const reference = value => typeof value==='string' && /^[\w:-]{1,160}$/.test(value);
 const subset=(row,keys)=>Object.fromEntries(keys.map(key=>[key,row[key]??null]));
@@ -43,8 +44,14 @@ async function listProvider(read,operator) {
   fault(422,'PROVIDER_PAGE_LIMIT');
 }
 
-export function createGameZone(wallet,credentials,env) {
+export function createGameZone(wallet,credentials,env,nativeCoins=null) {
   const op=env.XDPLAY_OPERATOR_ID;
+  const policy=createCoinPolicy(wallet,op,env.WALLET_PILOT_CURRENCY,Number(env.WALLET_PILOT_SCALE));
+  const nativeEntries=async()=>{
+    if (!policy.current().coin_source) return [];
+    if (!nativeCoins) fault(503,'WETUBE_COMMERCE_UNAVAILABLE');
+    return nativeCoins.entries(op);
+  };
   const config=JSON.parse(env.WETUBE_GAME_ZONE_STAFF??'{}');
   if(!config || Array.isArray(config) || typeof config!=='object') throw Error('Invalid Game Zone staff configuration');
   wallet.db.exec(`
@@ -74,29 +81,47 @@ export function createGameZone(wallet,credentials,env) {
   const allowed=(actor,roles)=>uuid(actor)&&Array.isArray(config[actor])&&config[actor].some(r=>roles.includes(r));
   function requireRole(actor,roles){if(!roles||!allowed(actor,roles)) fault(403,'GAME_ZONE_ROLE_REQUIRED');}
   const visible=game=>!wallet.get('SELECT 1 FROM wetube_publication WHERE operator=? AND game=? AND shown=0',op,game);
-  const access=actor=>({menus:Object.keys(views).filter(k=>allowed(actor,views[k])),actions:Object.keys(rights).filter(k=>allowed(actor,rights[k]))});
+  const access=actor=>({
+    menus:Object.keys(views).filter(k=>allowed(actor,views[k])),
+    actions:Object.keys(rights).filter(k=>allowed(actor,rights[k]) && (k!=='currency' || !policy.current().currency_mode)),
+  });
   const current=()=>credentials.current();
   const loginClosed = (player, login) => !!wallet.get(
     'SELECT 1 FROM wetube_closed_logins WHERE operator=? AND player_ref=? AND login_id=?', op, player, login
   );
   function bindViewer({player_ref,viewer_id,login_id,authenticated_at}) {
-    if(player_ref!==env.WALLET_PILOT_PLAYER_REF || !uuid(viewer_id) ||
+    const allocate = player_ref === undefined;
+    if((allocate ? !uuid(login_id) : player_ref!==env.WALLET_PILOT_PLAYER_REF) || !uuid(viewer_id) ||
         (login_id!==undefined && (!uuid(login_id) || !Number.isSafeInteger(authenticated_at) || authenticated_at<1))) fault(422,'INVALID_PILOT_BINDING');
     return wallet.durable(()=>wallet.transaction(()=>{
+      if (allocate) player_ref = wallet.get('SELECT player_ref FROM wetube_pilot_viewer WHERE operator=? AND viewer_id=?',op,viewer_id)?.player_ref ?? 'wt_'+randomUUID();
       const binding=wallet.get('SELECT viewer_id FROM wetube_pilot_viewer WHERE operator=? AND player_ref=?',op,player_ref);
       if(binding && binding.viewer_id!==viewer_id) fault(409,'VIEWER_ALREADY_BOUND');
       if(!binding) {
         wallet.run('INSERT INTO wetube_pilot_viewer VALUES(?,?,?,?)',op,player_ref,viewer_id,wallet.clock());
+        if (allocate) wallet.run("INSERT OR IGNORE INTO accounts(operator_id,player_ref,balance_minor,seed_minor,created_at) VALUES(?,?,'0','0',?)",op,player_ref,wallet.clock());
         wallet.audit('game_zone.viewer_bound',op,{object:player_ref});
       }
       if (!login_id) return {bound:true};
       wallet.run('INSERT OR IGNORE INTO wetube_known_logins VALUES(?,?,?)',op,player_ref,login_id);
       const cutoff=wallet.get('SELECT through_second FROM wetube_logout_cutoff WHERE operator=? AND player_ref=?',op,player_ref);
       if(cutoff && authenticated_at<=cutoff.through_second) wallet.run('INSERT OR IGNORE INTO wetube_closed_logins VALUES(?,?,?)',op,player_ref,login_id);
-      return {bound:true,closed:loginClosed(player_ref,login_id)};
+      return {bound:true,closed:loginClosed(player_ref,login_id),...(allocate ? {player_ref} : {})};
     }));
   }
+  function knownViewer(player,login) {
+    return uuid(login) && !loginClosed(player,login) && !!wallet.get(
+      'SELECT 1 FROM wetube_known_logins WHERE operator=? AND player_ref=? AND login_id=?',op,player,login);
+  }
+  function latestTicket(player,login) {
+    if (!knownViewer(player,login)) return null;
+    const intent = wallet.get('SELECT session_id,game_id,login_id,invalidated FROM wetube_launch_intents WHERE operator=? AND player_ref=? ORDER BY created_at DESC,rowid DESC LIMIT 1',op,player);
+    return intent?.login_id === login && !intent.invalidated && intent.session_id ? intent : null;
+  }
   function beginLaunch(player,game,key,url,login=null) {
+    const source=policy.current().coin_source;
+    if(source && !nativeCoins) fault(503,'WETUBE_COMMERCE_UNAVAILABLE');
+    if(!source && nativeCoins) fault(409,'GAME_COIN_SOURCE_REQUIRED');
     return wallet.durable(()=>wallet.transaction(()=>{
       const bound=wallet.get('SELECT 1 FROM wetube_pilot_viewer WHERE operator=? AND player_ref=?',op,player);
       if(bound && !uuid(login)) fault(403,'PILOT_LOGIN_REQUIRED');
@@ -119,7 +144,7 @@ export function createGameZone(wallet,credentials,env) {
     }));
   }
   async function revokeViewer(player,login=null) {
-    if(player!==env.WALLET_PILOT_PLAYER_REF || (login!==null && !uuid(login))) fault(403,'PILOT_PLAYER_REQUIRED');
+    if((player!==env.WALLET_PILOT_PLAYER_REF && !wallet.get('SELECT 1 FROM wetube_known_logins WHERE operator=? AND player_ref=? AND login_id=?',op,player,login)) || (login!==null && !uuid(login))) fault(403,'PILOT_PLAYER_REQUIRED');
     await wallet.durable(()=>wallet.transaction(()=>{
       if(login) {
         if(loginClosed(player,login)) return;
@@ -166,7 +191,7 @@ export function createGameZone(wallet,credentials,env) {
   async function change(actor,action,input) {
     requireRole(actor,rights[action]); const now=wallet.clock();
     if(action==='compare') {
-      const data=await comparePeriod(wallet,current(),env,input), p=data.report.period;
+      const data=await comparePeriod(wallet,current(),env,input,nativeEntries), p=data.report.period;
       const signature=sha([data.report.digest,data.report.exceptions,data.source,data.balance,data.exposure,data.voids]);
       return wallet.durable(()=>wallet.transaction(()=>{
         const id=randomUUID();
@@ -184,6 +209,12 @@ export function createGameZone(wallet,credentials,env) {
       await wallet.durable(()=>audit(actor,'revoke',s.id,reason)); return {status:'revoked'};
     }
     return wallet.durable(()=>wallet.transaction(()=>{
+      if(action==='currency' && policy.current().currency_mode==='existing') fault(409,'EXISTING_COIN_CURRENCY_ACTIVE');
+      if(action==='coin_source') {
+        const saved=policy.save(actor,input,reason);
+        audit(actor,action,input.coin_source,reason);
+        return saved;
+      }
       if(action==='publish') {
         if(!reference(input.game_id)||typeof input.shown!=='boolean') fault(422,'INVALID_PUBLICATION');
         wallet.run('INSERT INTO wetube_publication VALUES(?,?,?) ON CONFLICT(operator,game) DO UPDATE SET shown=excluded.shown',op,input.game_id,Number(input.shown));
@@ -251,10 +282,10 @@ export function createGameZone(wallet,credentials,env) {
     const result={operator:op,environment:'sandbox',payable:false,as_of:iso(wallet.clock()),source:'Wallet WeTube staging',
       status:'available',currency:env.WALLET_PILOT_CURRENCY,scale:Number(env.WALLET_PILOT_SCALE),tables:[]};
     const table=(title,keys,rows)=>result.tables.push(section(title,keys,rows));
-    const api=current();
+    const api=current;
     if(view==='connection'||view==='operations') {
       if(view==='connection') {
-        const schema=await api.schema(),digest=sha(canonical(schema));
+        const schema=await api().schema(),digest=sha(canonical(schema));
         table('Onboarding','operator environment core_origin audience signature schema_version schema_digest status',[
           {operator:op,environment:'sandbox',core_origin:env.XDPLAY_CORE_ORIGIN,audience:env.XDPLAY_AUDIENCE,signature:'HMAC v2',schema_version:schema.info?.version,schema_digest:digest,status:digest===expectedSchema?'matched':'contract_changed'}]);
         table('Kontrak pilot','game_id return_url native_origin callback_path scopes',[
@@ -263,19 +294,33 @@ export function createGameZone(wallet,credentials,env) {
         const rows=wallet.all('SELECT event,detail_json,created_at FROM audit WHERE operator_id=? ORDER BY seq DESC LIMIT 1000',op).map(row=>{
           const d=JSON.parse(row.detail_json);return {event:row.event,at:iso(row.created_at),actor:d.actor,object:d.object??d.transaction_id??null,revision:d.revision,reason:d.reason};});
         table('Audit WeTube · 1.000 kejadian terbaru','at actor event object revision reason',rows);
-        const check=await api.reconciliation();if(check.operator_id!==op) fault(502,'OPERATOR_MISMATCH');
+        const check=await api().reconciliation();if(check.operator_id!==op) fault(502,'OPERATOR_MISMATCH');
         table('Pemeriksaan internal Core','status scope rounds_checked total_rounds',[check]);
       }
       return result;
     }
     if(view==='games') {
-      const {games}=await api.games(); result.source='Katalog operator XDPLAY + publikasi WeTube';
+      const {games}=await api().games(); result.source='Katalog operator XDPLAY + publikasi WeTube';
       table('Game yang diberikan ke WeTube','game_id name operator_mode enabled maintenance health adapter_verified checked_at published',
         match(games.map(g=>({...g,game_id:g.id,published:visible(g.id),checked_at:g.checked_at?iso(g.checked_at):null})),input));
       return result;
     }
     if(view==='sessions'||view==='currencies') {
-      const list=input.session_id?[await api.session(input.session_id)]:await listProvider(options=>api.sessions(options),op);
+      if(view==='currencies') {
+        table('Sumber koin untuk bermain','currency_mode coin_source revision commerce_connection', [
+          {...policy.current(),commerce_connection:nativeCoins?'configured':'not_configured'}]);
+        table('Riwayat sumber koin','revision currency_mode coin_source at actor reason',policy.history().map(r=>({...r,at:iso(r.at)})));
+      }
+      let list;
+      try {
+        list=input.session_id?[await api().session(input.session_id)]:await listProvider(options=>api().sessions(options),op);
+      } catch(error) {
+        if (view!=='currencies') throw error;
+        result.status='provider_unavailable';
+        result.source='Konfigurasi wallet WeTube';
+        table('Riwayat kurs manual sandbox','record_key revision at currency scale numerator denominator rounding document_sha256',recordHistory('currency'));
+        return result;
+      }
       if(list.some(x=>x.operator_id!==op)) fault(502,'OPERATOR_MISMATCH');
       const mapping=new Map(wallet.all('SELECT session_id,player_ref FROM wetube_viewer_sessions WHERE operator=?',op).map(r=>[r.session_id,r.player_ref]));
       const rows=match(list.map(s=>({...s,session_id:s.id,player_ref:mapping.get(s.id)??null,created_at:iso(s.created_at),expires_at:iso(s.expires_at),last_seen_at:s.last_seen_at?iso(s.last_seen_at):null})),input);
@@ -288,18 +333,18 @@ export function createGameZone(wallet,credentials,env) {
       return result;
     }
     if(view==='transactions'||view==='rounds') {
-      const ledger=walletEntries(wallet,op), entries=match(ledger.map(r=>({...r,created_at:iso(r.created_at)})),input);
+      const ledger=[...walletEntries(wallet,op),...await nativeEntries()], entries=match(ledger.map(r=>({...r,created_at:iso(r.created_at)})),input);
       if(view==='transactions') {
         const accounts=wallet.all('SELECT player_ref,balance_minor,seed_minor FROM accounts WHERE operator_id=? ORDER BY player_ref',op);
         table('Wallet virtual pilot','player_ref seed_minor balance_minor',input.player_ref?accounts.filter(a=>a.player_ref===input.player_ref):accounts);
-        table('Mutasi wallet','transaction_id original_transaction_id round_id session_id game_id player_ref created_at action status amount_minor balance_minor currency scale ledger_valid',entries);
-        const raw=await listProvider(options=>api.transactions(options),op);
+        table('Mutasi wallet','transaction_id original_transaction_id round_id session_id game_id player_ref created_at action status reserve_source movement_source amount_minor balance_minor currency scale ledger_valid',entries);
+        const raw=await listProvider(options=>api().transactions(options),op);
         const owners=new Map(ledger.map(row=>[row.transaction_id,row.player_ref]));
         table('Jurnal Core','transaction_id round_id session_id game_id kind amount_minor currency scale',match(raw.map(x=>({...x,transaction_id:x.reference,player_ref:owners.get(x.reference)??null})),input));
       } else {
         const ids=input.round_id?[input.round_id]:[...new Set(ledger.filter(r=>!input.game_id||r.game_id===input.game_id).map(r=>r.round_id))];
         const rows=[];
-        for(const id of ids){let r;try{r=await api.round(id);}catch(e){if(e.status!==404) throw e;}
+        for(const id of ids){let r;try{r=await api().round(id);}catch(e){if(e.status!==404) throw e;}
           if(r&&r.operator_id!==op) fault(502,'OPERATOR_MISMATCH');
           const local=ledger.filter(x=>x.round_id===id),head=local[0];
           rows.push({round_id:id,game_id:r?.game_id??head?.game_id,session_id:r?.session_id??head?.session_id,player_ref:head?.player_ref,
@@ -346,6 +391,6 @@ export function createGameZone(wallet,credentials,env) {
     }
     return result;
   }
-  return {access,recoverRevocations,requireConnection:actor=>requireRole(actor,views.connection),visible,bindViewer,beginLaunch,track,revokeViewer,change,read,
+  return {policy,access,recoverRevocations,requireConnection:actor=>requireRole(actor,views.connection),visible,bindViewer,knownViewer,latestTicket,beginLaunch,track,revokeViewer,change,read,
     async exported(actor,view){requireRole(actor,views[view]);requireRole(actor,rights.export);await wallet.durable(()=>audit(actor,'export',view,'Unduhan laporan'));}};
 }

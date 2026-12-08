@@ -119,6 +119,8 @@ export function createOperatorClient({origin, keyId, secret, environment, audien
     },
     sessions: options => call('/v1/sessions' + page(options)),
     session: id => call('/v1/sessions/' + resourceId(id, 'ss'), {bind: true}),
+    resumeSession: (id, game, player) => call('/v1/sessions/' + resourceId(id,'ss') + '/resume',
+      {body:{game_id:game,player_ref:player},bind:true}),
     revokeSession: id => call('/v1/sessions/' + resourceId(id, 'ss') + '/revoke', {body: {}}),
     round: id => call('/v1/rounds/' + resourceId(id, 'rd')),
     transactions: options => call('/v1/transactions' + page(options)),

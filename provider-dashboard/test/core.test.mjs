@@ -78,3 +78,30 @@ test('operator-game release workflow is audited, sequential, independently appro
  f.restart();
  assert.equal(f.core.gameMode(f.core.operator(a.operator.id),ids[0]),'disabled');
 });
+
+test('continue returns the same ticket with its original deadline and isolates players and operators', t => {
+ const f=fixture(t), core=f.core, a=f.operator('A').operator, b=f.operator('B').operator;
+ const start=launch(core,a,ids[0],random(20),'alice');
+ const other=launch(core,a,ids[0],random(20),'bob');
+ const original=redeem(core,start);
+ const second=redeem(core,other);
+ assert.notEqual(original.player_id,second.player_id);
+ assert.notEqual(original.session_id,second.session_id);
+ const payload={game_id:ids[0],player_ref:'alice'};
+ const resume=()=>core.resumeLaunch(core.operator(a.id),start.session_id,payload);
+ f.tick(120001);
+ const handoff=resume();
+ assert.equal(handoff.session_id,start.session_id);
+ assert.equal(handoff.expires_at,start.expires_at);
+ assert.equal(resume().launch_url,handoff.launch_url);
+ assert.equal(redeem(core,handoff).player_id,original.player_id);
+ assert.equal(core.get('SELECT count(*) n FROM sessions').n,2);
+ assert.throws(()=>core.resumeLaunch(core.operator(a.id),other.session_id,payload),code('SESSION_NOT_FOUND'));
+ assert.throws(()=>core.resumeLaunch(core.operator(b.id),start.session_id,payload),code('SESSION_NOT_FOUND'));
+ f.tick(Date.parse(start.expires_at)-f.now());
+ assert.throws(resume,code('SESSION_EXPIRED'));
+ const fresh=launch(core,a,ids[0],random(20),'alice');
+ assert.notEqual(fresh.session_id,start.session_id);
+ redeem(core,fresh);core.revoke(a.id,fresh.session_id);
+ assert.throws(()=>core.resumeLaunch(core.operator(a.id),fresh.session_id,payload),code('SESSION_EXPIRED'));
+});
