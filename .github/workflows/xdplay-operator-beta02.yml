@@ -22,6 +22,7 @@ jobs:
           npm run check
           npm test
           npm run test:operator
+      - run: npm ci --prefix reference-wallet --ignore-scripts
       - name: Reference wallet and qualification evidence safeguards
         run: node --test --test-concurrency=1 reference-wallet/test/*.test.mjs qualification/test/reconciliation-proof.test.mjs qualification/test/load-timing.test.mjs qualification/test/runner-transport.test.mjs qualification/test/operator-runner-recovery.test.mjs
       - name: State evidence scope
