@@ -12,7 +12,7 @@ for (const path of ["index.html", "src/main.jsx", "src/App.jsx", "src/styles.css
 
 const app = read("src/App.jsx");
 const assets = read("src/brandAssets.js");
-assert.ok(app.includes('["visual"') && app.includes('["audio"') && app.includes('["economy"') && app.includes('["brand"'), "Missing Studio workspaces");
+assert.ok(app.includes('["visual"') && app.includes('["audio"') && app.includes('["economy",') && app.includes('["brand"'), "Missing Studio workspaces");
 assert.ok(app.includes('value="dots"') && app.includes('value="squares"') && app.includes('value="clean"'), "Missing canvas grid modes");
 for (const file of ["apple-touch-icon.png", "favicon.ico", "favicon.svg", "og-telegram.png", "site.webmanifest"]) {
   assert.ok(assets.includes(file), "Missing brand output: " + file);

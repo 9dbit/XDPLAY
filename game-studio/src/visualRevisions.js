@@ -2,11 +2,11 @@ import {projectStorageKey} from "./projectRegistry.js";
 const key=id=>"xdplay-studio-visual-revisions-v1:"+id;
 const maxCount=8,maxBytes=1800000;
 export function listRevisions(id,storage=localStorage){
- if(!projectStorageKey(id))return [];
+ if(!projectStorageKey(id,storage))return [];
  try{const rows=JSON.parse(storage.getItem(key(id))||"[]");return Array.isArray(rows)?rows.filter(x=>x&&x.projectId===id&&typeof x.id==="string"&&typeof x.createdAt==="string"&&x.visual&&typeof x.visual==="object").slice(0,maxCount):[];}catch{return [];}
 }
 export function saveRevision(id,visual,storage=localStorage,clock=()=>new Date(),uuid=()=>crypto.randomUUID()){
- if(!projectStorageKey(id))throw Error("No available visual adapter.");
+ if(!projectStorageKey(id,storage))throw Error("No available visual adapter.");
  const entry={id:uuid(),projectId:id,createdAt:clock().toISOString(),visual};
  const rows=[entry,...listRevisions(id,storage)].slice(0,maxCount);
  const payload=JSON.stringify(rows);if(new TextEncoder().encode(payload).length>maxBytes)throw Error("Revision history size limit exceeded. Export a JSON copy instead.");

@@ -4,7 +4,8 @@ import './presets/atlantis-refinement.css';
 import './presets/atlantis-celebration.css';
 import atlantisAssetManifest from './presets/atlantis-assets.json';
 import atlantisOG from './presets/atlantis-og.json';
-import {PROJECTS,isEditable,studioRoute} from './projectRegistry.js';
+import {listProjects,getProject,isCreated,isEditable,studioRoute,projectStorageKey} from './projectRegistry.js';
+import {makeVisualDraft} from './visualTemplate.js';
 import {ComponentTree,ComponentDetails,RevisionPanel} from './ProjectComponents.jsx';
 import {listRevisions,saveRevision,deleteRevision,snapshotVisual,restoreVisual} from './visualRevisions.js';
 import { AtlantisReelPreview, AtlantisOceanPreview } from './presets/AtlantisPreview.jsx';
@@ -23,9 +24,12 @@ import {
 import { DEFAULT_BRAND, previewBrand, generateBrandZip, buildMetaTags, validateBrand } from "./brandAssets.js";
 
 import { ATLANTIS_GAME, ATLANTIS_VIEWPORT, createAtlantisDraft, exportAtlantisProject, importAtlantisProject, symbolAssets, atlantisAudioUrl, ATLANTIS_RUNTIME, normalizeAtlantisSpinMotion } from "./presets/atlantis.js";
-const isAtlantis = new URLSearchParams(window.location.search).get("game") === ATLANTIS_GAME;
+const activeId=new URLSearchParams(window.location.search).get("game")||"cyber-punk";
+const activeProject=getProject(activeId);
+const isAtlantis=activeId===ATLANTIS_GAME;
+const isNewVisual=isCreated(activeProject);
 const ATLANTIS_CELEBRATION_PREVIEWS=Object.freeze({multiplier:{title:"MULTIPLIER",amount:"×100",description:"Pengali hasil simulasi"},big:{title:"BIG WIN",amount:"1,500,000.00",description:"Total hasil ronde · kredit virtual"},mega:{title:"MEGA WIN",amount:"3,500,000.00",description:"Total hasil ronde · kredit virtual"},super:{title:"SUPER WIN",amount:"10,000,000.00",description:"Total hasil ronde · kredit virtual"},jackpot:{title:"MEGA JACKPOT",amount:"120,000.00",description:"Total jackpot · kredit virtual"},bonus:{title:"FREE SPINS",amount:"15 SPINS",description:"Bonus demo · kredit virtual"}});
-const STORAGE_KEY = isAtlantis ? "xdplay-atlantis-studio-alpha03b" : "softtech-universal-game-studio-v1";
+const STORAGE_KEY = projectStorageKey(activeId) || "softtech-universal-game-studio-v1"; // existing keys retained, including xdplay-atlantis-studio-alpha03b
 const INITIAL = {
   name: "Cyber Punk",
   canvas: { device: "desktop", grid: "dots", background: "#23252a", gridSize: 24, gridOpacity: 28, zoom: 75, snap: false },
@@ -47,7 +51,7 @@ const INITIAL = {
 };
 const swatches = ["#111111", "#23252a", "#42454d", "#bfc3ca", "#f5f5f5", "#ffffff"];
 const reelSymbols = ["⚡", "💎", "🤖", "✦", "🔷", "🟣"];
-const defaultDraft = () => isAtlantis ? createAtlantisDraft(DEFAULT_BRAND) : structuredClone(INITIAL);
+const defaultDraft = () => isAtlantis ? createAtlantisDraft(DEFAULT_BRAND) : isNewVisual ? makeVisualDraft(activeProject,DEFAULT_BRAND) : structuredClone(INITIAL);
 const safeLoad = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -64,6 +68,7 @@ const safeLoad = () => {
         type: f.type, atlas: f.atlas, initialGrid: f.initialGrid, engineCircle: f.engineCircle, engineW:f.engineW,engineH:f.engineH
       })) };
     }
+    if(isNewVisual){if(p.gameId!==activeId||p.visualOnly!==true||p.template!==activeProject.template)return defaultDraft();return {...p,name:activeProject.name,economy:{},visualOnly:true,brand:{...p.brand,release:"sandbox"}};}
     return p;
   } catch { return defaultDraft(); }
 };
@@ -123,6 +128,8 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
     view = <div style={{ width: "100%", height: "100%", background: "radial-gradient(ellipse at 68% 42%, " + rgba("#925aff", .3) + ", transparent 55%)," + layer.fill }} />;
   } else if (layer.type === "reels" && layer.atlas) {
     view=<AtlantisReelPreview layer={layer} spinIteration={spinIteration} motion={spinMotion} mode={spinMode}/>;
+  } else if (layer.type === "reels" && isNewVisual) {
+    view=<div className="static-layout-grid" style={{background:layer.fill}} aria-label="Static grid layout placeholder">{Array.from({length:15},(_,i)=><span key={i}/>)}</div>;
   } else if (layer.type === "reels") {
     view = <div className="reel-wrap" style={{ background: layer.fill }}>
       {Array.from({ length: 15 }, (_, i) => <div key={i} className="reel-cell">{reelSymbols[(i * 7 + (spinIteration ? (spinIteration + i * 3) : 0)) % reelSymbols.length]}</div>)}
@@ -224,12 +231,12 @@ function App() {
   const [motionPlaying,setMotionPlaying]=useState(true);
   const [motionFrame,setMotionFrame]=useState(0);
   const [project, setProject] = useState(safeLoad);
-  const projectId=isAtlantis?ATLANTIS_GAME:"cyber-punk";
+  const projectId=activeId;
   const [revisions,setRevisions]=useState(()=>listRevisions(projectId));
   const [revisionMessage,setRevisionMessage]=useState("");
   const [tab, setTab] = useState("visual");
   const [sidebar, setSidebar] = useState("layers");
-  const [selection, setSelection] = useState(isAtlantis ? "spinbutton" : "spin");
+  const [selection, setSelection] = useState(isAtlantis ? "spinbutton" : isNewVisual ? "heading" : "spin");
   const [preview, setPreview] = useState(false);
   const [spinIteration, setSpinIteration] = useState(0);
   const [spinMode,setSpinMode]=useState("normal");
@@ -386,10 +393,10 @@ function App() {
   const removeLayer = () => {
     if (!layer || layer.locked || isAtlantis) return;
     commit(prev => ({ ...prev, layers: prev.layers.filter(l => l.id !== layer.id) }));
-    setSelection("spin");
+    setSelection(isNewVisual?"heading":"spin");
   };
   const importLayout = async file => {if(!file)return;try{if(file.size>1024*1024)throw Error("Layout JSON exceeds 1 MB");const next=importAtlantisProject(JSON.parse(await file.text()),DEFAULT_BRAND);commit(next);setSelection("spinbutton");setLayoutStatus("Engine layout imported. Math and assets unchanged.");}catch(e){setLayoutStatus("Import rejected: "+e.message);}};
-  const exportProject = () => {try {const value=isAtlantis?exportAtlantisProject(project):project;downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}),isAtlantis?"atlantis-engine-project.json":"xdplay-cyber-punk-studio-draft.json");}catch(e){alert(e.message);}};
+  const exportProject = () => {try {const value=isAtlantis?exportAtlantisProject(project):isNewVisual?{schema:"xdplay/visual-draft-v1",gameId:activeId,name:activeProject.name,template:activeProject.template,visualOnly:true,visual:snapshotVisual(project,false)}:project;downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}),isAtlantis?"atlantis-engine-project.json":isNewVisual?activeId+"-visual-draft.json":"xdplay-cyber-punk-studio-draft.json");}catch(e){alert(e.message);}};
   const triggerAudio = (id, file) => {
     if (!file || !file.type.startsWith("audio/")) return;
     if (audioFiles[id]?.startsWith("blob:")) URL.revokeObjectURL(audioFiles[id]);
@@ -406,7 +413,7 @@ function App() {
   return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
-      <a className="project-home" href="/?view=projects">Projects</a><div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={projectId} onChange={e=>{location.href=studioRoute(e.target.value);}}>{PROJECTS.map(p=><option key={p.id} value={p.id} disabled={!isEditable(p)}>{p.name}{!isEditable(p)?" (adapter pending)":""}</option>)}</select></div>
+      <a className="project-home" href="/?view=projects">Projects</a><div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={projectId} onChange={e=>{location.href=studioRoute(e.target.value);}}>{listProjects().map(p=><option key={p.id} value={p.id} disabled={!isEditable(p)}>{p.name}{!isEditable(p)?" (adapter pending)":""}</option>)}</select></div>
       <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
@@ -415,7 +422,7 @@ function App() {
       </div>
     </header>
     <nav className="workspace-tabs" aria-label="Studio sections">
-      {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ["economy", ChartNoAxesCombined], ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
+      {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ...(!isNewVisual?[["economy",ChartNoAxesCombined]]:[]), ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
       {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">V1 SANDBOX · NO LIVE GAME</div>
     </nav>
     {tab==="visual"&&isAtlantis&&<div className="scene-tools"><span>SCENE PREVIEW</span>{isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}</div>}
@@ -452,10 +459,10 @@ function App() {
               {project.layers.map(l => <GameLayer key={l.id} layer={l} selected={selection === l.id} preview={preview} device={device} spinIteration={spinIteration} spinMotion={project.spinMotion} spinMode={spinMode} frameRows={isAtlantis?window.AtlantisRefinement.frameRows(project.layers.find(x=>x.id==="reels").mobile,project.layers.find(x=>x.id==="reelframe").mobile):null} onSelect={setSelection} onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd}/>)}
               {isAtlantis&&noticePreview!=="none"&&!splashPreview&&(()=>{const sample=ATLANTIS_CELEBRATION_PREVIEWS[noticePreview];return <div className="atl-editor-celebration-backdrop" data-kind={noticePreview} role="img" aria-label={sample.title+" "+sample.amount}><div className="atl-editor-celebration-card"><video className="atl-editor-celebration-film" src={import.meta.env.BASE_URL+"atlantis-animation/assets/celebration/relic-light.mp4"} autoPlay muted loop playsInline/><img className="atl-editor-celebration-frame" src={import.meta.env.BASE_URL+"atlantis-animation/assets/celebration/relic-frame.webp"} alt=""/><div className="atl-editor-celebration-copy"><h2>{sample.title}</h2><strong>{sample.amount}</strong><p>{sample.description}</p><span>PREVIEW ONLY</span></div></div></div>;})()}
               {isAtlantis&&splashPreview&&<iframe id="atlSplashPreview" title="Existing Atlantis cinematic splash" className="atl-editor-splash-frame" src={import.meta.env.BASE_URL+"atlantis-animation/splash-preview.html"}/>}
-              {preview && !splashPreview && <button title="Demonstrate reel visuals only. Not a real spin." className="preview-spin-overlay" style={{ left: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).x, top: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).y, width: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).width, height: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).height }} onClick={() => setSpinIteration(n => n + 1)} /> }
+              {!isNewVisual && preview && !splashPreview && <button title="Demonstrate reel visuals only. Not a real spin." className="preview-spin-overlay" style={{ left: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).x, top: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).y, width: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).width, height: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).height }} onClick={() => setSpinIteration(n => n + 1)} /> }
             </div>
           </div>
-          <div className="canvas-corner-note">{preview ? "PLAYABLE VISUAL PREVIEW ONLY · NOT RNG / WALLET" : "DRAG AN ELEMENT TO REPOSITION"}</div>
+          <div className="canvas-corner-note">{isNewVisual ? "STATIC VISUAL TEMPLATE ONLY" : preview ? "PLAYABLE VISUAL PREVIEW ONLY · NOT RNG / WALLET" : "DRAG AN ELEMENT TO REPOSITION"}</div>
         </div>
         {timelineOpen && <div className="timeline"><div className="timeline-head"><b>Animation timeline</b><span>{isAtlantis?"Guardian motion preview":"Visual reference · No keyframes yet"}</span><button onClick={() => setTimelineOpen(false)}>Hide</button></div>{isAtlantis?<div className="timeline-track"><Button title={motionPlaying?"Pause motion":"Play motion"} onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?<Square size={13}/>:<Play size={13}/>}</Button><input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>{setMotionPlaying(false);setMotionFrame(Number(e.target.value));}}/><span>{motionPlaying?"Playing":("Frame "+(motionFrame+1)+"/24")}</span></div>:<div className="timeline-track"><div>Scene</div><div className="track-markers"><span/><span/><span/><span/><span/></div><span>Reference</span></div>}</div>}
         {!timelineOpen && <button className="timeline-reveal" onClick={() => setTimelineOpen(true)}>Show timeline</button>}
@@ -495,7 +502,7 @@ function App() {
         {audioFiles[t.id] ? <audio ref={el => { audioRefs.current[t.id] = el; }} controls src={audioFiles[t.id]}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
       </section>)}</div>
     </div>}
-    {tab === "economy" && <div className="simple-workspace economy-workspace">
+    {!isNewVisual && tab === "economy" && <div className="simple-workspace economy-workspace">
       <div className="workspace-intro"><div><h2>Economy & Math Lab</h2><p>Keep draft game parameters separate from visuals. These are not certified mathematical outcomes.</p></div><span className="soft-tag danger"><AlertTriangle size={14}/> NOT VERIFIED</span></div>
       <section className="economy-card soft-panel"><GroupTitle>DRAFT GAME CONFIGURATION</GroupTitle><div className="economy-fields">
         <Field label="Minimum bet" type="number" min={1} value={project.economy.minBet} onChange={v => patch("economy", { minBet: v })}/>

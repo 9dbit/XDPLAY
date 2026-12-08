@@ -1,0 +1,4 @@
+# Alpha 25.2 local visual project creation
+Adds Legend Ball X1000 and Gachamon as owner-requested catalog entries, with explicit pending adapter status and artwork placeholders. Their runtime, repositories and source assets have not been verified.
+Create New Game exposes one template: Slot Game (visual layout only). It initializes six editable visual components in a portrait workspace, an optional local audio sample, and brand draft. No wagering, outcomes, payout, currency, wallet, math or playable runtime are created. New project names and identifiers are validated; duplicates rejected; projects have separate local draft and revision keys. The new project's JSON export is visual-only.
+Existing project URLs, keys, adapter and assets remain unchanged. New projects are local to one browser. No server writes, shared storage, private access configuration, production or new deployment.

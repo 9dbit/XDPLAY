@@ -5,7 +5,7 @@ import {snapshotVisual,restoreVisual,saveRevision,listRevisions,deleteRevision} 
 const project=()=>({canvas:{device:"desktop",grid:"clean",background:"#23252a",gridSize:24,gridOpacity:28,zoom:75,snap:false},layers:[{id:"test",name:"Test",type:"text",x:1,y:2,width:100,height:40,opacity:100,visible:true,locked:false,fill:"#ffffff",text:"Original"}],economy:{sentinel:"preserve"},brand:{sentinel:"preserve"},audio:[]});
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)}};
 test("project catalog only opens verified adapters and preserves existing draft keys",()=>{
- assert.equal(PROJECTS.length,5);assert.equal(PROJECTS.filter(isEditable).length,2);assert.equal(studioRoute("uno-luck"),"/?view=projects");assert.equal(studioRoute("unknown"),"/?view=projects");assert.equal(studioRoute("cyber-punk"),"/?game=cyber-punk");assert.equal(projectStorageKey("empire-of-atlantis"),"xdplay-atlantis-studio-alpha03b");assert.equal(groupName("guardian",true),"Environment & identity");
+ assert.equal(PROJECTS.length,7);assert.equal(PROJECTS.filter(isEditable).length,2);assert.equal(studioRoute("uno-luck"),"/?view=projects");assert.equal(studioRoute("unknown"),"/?view=projects");assert.equal(studioRoute("cyber-punk"),"/?game=cyber-punk");assert.equal(projectStorageKey("empire-of-atlantis"),"xdplay-atlantis-studio-alpha03b");assert.equal(groupName("guardian",true),"Environment & identity");
 });
 test("visual snapshots exclude nonvisual state and restore only visual changes",()=>{
  const original=project(),snapshot=snapshotVisual(original,false);

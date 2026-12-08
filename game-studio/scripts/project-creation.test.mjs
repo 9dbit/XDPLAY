@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {PROJECTS,TEMPLATE,createProject,getProject,listProjects,projectStorageKey,studioRoute} from "../src/projectRegistry.js";
+import {makeVisualDraft} from "../src/visualTemplate.js";
+import {snapshotVisual,saveRevision,listRevisions} from "../src/visualRevisions.js";
+const mem=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)}};
+test("owner catalog entries are pending and cannot open unverified adapters",()=>{for(const id of ["legend-ball-x1000","gachamon"]){assert.equal(getProject(id).state,"pending");assert.equal(studioRoute(id),"/?view=projects")}assert.equal(PROJECTS.length,7)});
+test("create uses single approved visual template, rejects duplicate and invalid names",()=>{const s=mem();assert.throws(()=>createProject("Gachamon",TEMPLATE.id,s),/already exists/);assert.throws(()=>createProject("a",TEMPLATE.id,s),/2/);assert.throws(()=>createProject("Ocean","other",s),/Unsupported/);const p=createProject("Ocean Draft",TEMPLATE.id,s);assert.equal(p.id,"draft-ocean-draft");assert.equal(listProjects(s).length,8);assert.equal(studioRoute(p.id,s),"/?game=draft-ocean-draft");assert.throws(()=>createProject("ocean draft",TEMPLATE.id,s),/already exists/);});
+test("new visual drafts and revisions remain isolated",()=>{const s=mem(),a=createProject("First Draft",TEMPLATE.id,s),b=createProject("Second Draft",TEMPLATE.id,s);assert.notEqual(projectStorageKey(a.id,s),projectStorageKey(b.id,s));const draft=makeVisualDraft(a,{});assert.equal(draft.layers.length,6);assert.equal(draft.visualOnly,true);assert.deepEqual(draft.economy,{});const snap=snapshotVisual(draft,false);assert(!("economy" in snap));saveRevision(a.id,snap,s,()=>new Date("2026-12-08T00:00:00Z"),()=>"test");assert.equal(listRevisions(a.id,s).length,1);assert.equal(listRevisions(b.id,s).length,0);});
