@@ -12,7 +12,7 @@ const rights = {
   publish:['integration'],revoke:['revoker'],compare:['finance','wallet'],review:['approver'],
   annotate:['finance','wallet'],contract:['finance'],currency:['finance'],invoice:['finance'],export:['exporter'],
 };
-const expectedSchema='b7ab0e8d394110912d3f86e77be71fa5eb7d1863f638bc9c63bf7f0dcfe10a56';
+const expectedSchema='727df552588747ef9ef174a73a7a246d30956d21d230cc2c80bc5b09c45f1636';
 const uuid = value => typeof value==='string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value);
 const reference = value => typeof value==='string' && /^[\w:-]{1,160}$/.test(value);
 const subset=(row,keys)=>Object.fromEntries(keys.map(key=>[key,row[key]??null]));
@@ -80,21 +80,33 @@ export function createGameZone(wallet,credentials,env) {
     'SELECT 1 FROM wetube_closed_logins WHERE operator=? AND player_ref=? AND login_id=?', op, player, login
   );
   function bindViewer({player_ref,viewer_id,login_id,authenticated_at}) {
-    if(player_ref!==env.WALLET_PILOT_PLAYER_REF || !uuid(viewer_id) ||
+    const allocate = player_ref === undefined;
+    if((allocate ? !uuid(login_id) : player_ref!==env.WALLET_PILOT_PLAYER_REF) || !uuid(viewer_id) ||
         (login_id!==undefined && (!uuid(login_id) || !Number.isSafeInteger(authenticated_at) || authenticated_at<1))) fault(422,'INVALID_PILOT_BINDING');
     return wallet.durable(()=>wallet.transaction(()=>{
+      if (allocate) player_ref = wallet.get('SELECT player_ref FROM wetube_pilot_viewer WHERE operator=? AND viewer_id=?',op,viewer_id)?.player_ref ?? 'wt_'+randomUUID();
       const binding=wallet.get('SELECT viewer_id FROM wetube_pilot_viewer WHERE operator=? AND player_ref=?',op,player_ref);
       if(binding && binding.viewer_id!==viewer_id) fault(409,'VIEWER_ALREADY_BOUND');
       if(!binding) {
         wallet.run('INSERT INTO wetube_pilot_viewer VALUES(?,?,?,?)',op,player_ref,viewer_id,wallet.clock());
+        if (allocate) wallet.run("INSERT OR IGNORE INTO accounts(operator_id,player_ref,balance_minor,seed_minor,created_at) VALUES(?,?,'0','0',?)",op,player_ref,wallet.clock());
         wallet.audit('game_zone.viewer_bound',op,{object:player_ref});
       }
       if (!login_id) return {bound:true};
       wallet.run('INSERT OR IGNORE INTO wetube_known_logins VALUES(?,?,?)',op,player_ref,login_id);
       const cutoff=wallet.get('SELECT through_second FROM wetube_logout_cutoff WHERE operator=? AND player_ref=?',op,player_ref);
       if(cutoff && authenticated_at<=cutoff.through_second) wallet.run('INSERT OR IGNORE INTO wetube_closed_logins VALUES(?,?,?)',op,player_ref,login_id);
-      return {bound:true,closed:loginClosed(player_ref,login_id)};
+      return {bound:true,closed:loginClosed(player_ref,login_id),...(allocate ? {player_ref} : {})};
     }));
+  }
+  function knownViewer(player,login) {
+    return uuid(login) && !loginClosed(player,login) && !!wallet.get(
+      'SELECT 1 FROM wetube_known_logins WHERE operator=? AND player_ref=? AND login_id=?',op,player,login);
+  }
+  function latestTicket(player,login) {
+    if (!knownViewer(player,login)) return null;
+    const intent = wallet.get('SELECT session_id,game_id,login_id,invalidated FROM wetube_launch_intents WHERE operator=? AND player_ref=? ORDER BY created_at DESC,rowid DESC LIMIT 1',op,player);
+    return intent?.login_id === login && !intent.invalidated && intent.session_id ? intent : null;
   }
   function beginLaunch(player,game,key,url,login=null) {
     return wallet.durable(()=>wallet.transaction(()=>{
@@ -119,7 +131,7 @@ export function createGameZone(wallet,credentials,env) {
     }));
   }
   async function revokeViewer(player,login=null) {
-    if(player!==env.WALLET_PILOT_PLAYER_REF || (login!==null && !uuid(login))) fault(403,'PILOT_PLAYER_REQUIRED');
+    if((player!==env.WALLET_PILOT_PLAYER_REF && !wallet.get('SELECT 1 FROM wetube_known_logins WHERE operator=? AND player_ref=? AND login_id=?',op,player,login)) || (login!==null && !uuid(login))) fault(403,'PILOT_PLAYER_REQUIRED');
     await wallet.durable(()=>wallet.transaction(()=>{
       if(login) {
         if(loginClosed(player,login)) return;
@@ -346,6 +358,6 @@ export function createGameZone(wallet,credentials,env) {
     }
     return result;
   }
-  return {access,recoverRevocations,requireConnection:actor=>requireRole(actor,views.connection),visible,bindViewer,beginLaunch,track,revokeViewer,change,read,
+  return {access,recoverRevocations,requireConnection:actor=>requireRole(actor,views.connection),visible,bindViewer,knownViewer,latestTicket,beginLaunch,track,revokeViewer,change,read,
     async exported(actor,view){requireRole(actor,views[view]);requireRole(actor,rights.export);await wallet.durable(()=>audit(actor,'export',view,'Unduhan laporan'));}};
 }

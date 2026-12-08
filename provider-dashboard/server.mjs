@@ -57,6 +57,12 @@ async function handleRequest(req,res,phaseLease){
    const data=raw?json(raw):{};
    if(path==='/v1/games'&&method==='GET'){core.requireScope(p,'games:read');core.ensureOperatorEnabled(op);send(res,200,{games:core.games(op)});return;}
    if(path==='/v1/game-launches'&&method==='POST'){core.requireScope(p,'sessions:write');if(Object.keys(data).some(k=>!['game_id','player_ref','currency','return_url'].includes(k)))fail(422,'UNKNOWN_FIELD');send(res,200,core.createLaunch(op,data,req.headers['idempotency-key'],'operator:'+op.id));return;}
+   const resume = path.match(/^\/v1\/sessions\/(ss_[\w-]+)\/resume$/);
+   if (resume && method==='POST') {
+    core.requireScope(p,'sessions:write');
+    if (Object.keys(data).some(key=>!['game_id','player_ref'].includes(key))) fail(422,'UNKNOWN_FIELD');
+    send(res,200,core.resumeLaunch(op,resume[1],data));return;
+   }
    let m=path.match(/^\/v1\/sessions\/(ss_[\w-]+)(\/revoke)?$/);
    if(m){core.requireScope(p,m[2]?'sessions:write':'reports:read');if(m[2]&&method==='POST'){send(res,200,core.revoke(op.id,m[1],'operator:'+op.id));return;}if(!m[2]&&method==='GET'){send(res,200,core.sessionView(core.session(m[1],op.id)));return;}}
    m=path.match(/^\/v1\/rounds\/(rd_[\w-]+)$/);if(m&&method==='GET'){core.requireScope(p,'reports:read');send(res,200,core.round(m[1],op.id));return;}

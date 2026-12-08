@@ -58,6 +58,9 @@ export function createWalletServer({env=process.env,clock=Date.now}={}){
      send(res,result.pending?202:200,result);return;
     }
     if(req.method==='GET' && pathname==='/operator/games'){send(res,200,{games:(await adapter.games()).map(g=>({id:g.id,name:g.name}))});return;}
+    if(req.method==='POST' && ['/operator/current-session','/operator/resume'].includes(pathname)){
+      send(res,200,await adapter.continuation(json(await body(req)),pathname==='/operator/resume'));return;
+    }
     if(req.method==='POST' && pathname==='/operator/launch'){const launch=await adapter.launch(json(await body(req)),req.headers['idempotency-key']);send(res,200,launch);return;}
     throw new WalletFault(404,'NOT_FOUND');
    }

@@ -23,7 +23,7 @@ export function createSandboxAdapter(env, client, credentials, zone) {
     authorize(header) { if (typeof header !== 'string' || !timingSafeEqual(hash(header),expected)) reject(401,'OPERATOR_BACKEND_AUTH_REQUIRED'); },
     games() { return availableGames(api()); },
     async launch(input, actionId) {
-      if (input.player_ref !== env.WALLET_PILOT_PLAYER_REF || Object.keys(input).some(k=>!['game_id','player_ref','login_id'].includes(k))) reject(403,'PILOT_PLAYER_REQUIRED');
+      if ((input.player_ref !== env.WALLET_PILOT_PLAYER_REF && !zone?.knownViewer(input.player_ref,input.login_id)) || Object.keys(input).some(k=>!['game_id','player_ref','login_id'].includes(k))) reject(403,'PILOT_PLAYER_REQUIRED');
       if (typeof actionId !== 'string' || !/^[\x21-\x7e]{8,100}$/.test(actionId)) reject(422,'IDEMPOTENCY_KEY_REQUIRED');
       const sessionClient = api();
       const available = await availableGames(sessionClient); const game = available.find(g=>g.id === input.game_id);
@@ -34,6 +34,33 @@ export function createSandboxAdapter(env, client, credentials, zone) {
       if (result.operator_id !== env.XDPLAY_OPERATOR_ID || result.game_id !== game.id || launch.protocol !== 'https:' || launch.origin !== game.origin ||
           launch.pathname !== game.play_path || launch.username || launch.password || launch.search || !/^#softtech_launch=[A-Za-z0-9_-]+$/.test(launch.hash)) reject(502,'UNEXPECTED_PROVIDER_LAUNCH');
       if(zone && !await zone.track(input.player_ref,result.session_id,actionId)) reject(409,'SESSION_REVOKED');
+      return result;
+    },
+    async continuation(input, resume = false) {
+      const {player_ref,login_id,session_id} = input;
+      const latest = () => zone?.latestTicket(player_ref,login_id);
+      const row = latest();
+      if (!row || (resume && session_id !== row.session_id)) {
+        if (resume) reject(410,'SESSION_ENDED');
+        return {ticket:null};
+      }
+      const client = api();
+      const session = await client.session(row.session_id);
+      const valid = session.id === row.session_id && session.operator_id === env.XDPLAY_OPERATOR_ID &&
+        session.game_id === row.game_id && session.status === 'active' && Number.isSafeInteger(session.expires_at) && session.expires_at > Date.now();
+      if (!valid || latest()?.session_id !== row.session_id) {
+        if (resume) reject(410,'SESSION_ENDED');
+        return {ticket:null};
+      }
+      if (!resume) return {ticket:{id:session.id,game_id:row.game_id,expires_at:session.expires_at}};
+      let result;
+      try { result = await client.resumeSession(row.session_id,row.game_id,player_ref); }
+      catch (error) {
+        if ([403,404,409,410].includes(error.status)) reject(410,'SESSION_ENDED');
+        throw error;
+      }
+      if (latest()?.session_id !== row.session_id || result.session_id !== row.session_id || result.game_id !== row.game_id ||
+          result.operator_id !== env.XDPLAY_OPERATOR_ID) reject(410,'SESSION_ENDED');
       return result;
     },
     invoiceBasis(input) { return api().invoiceBasis(input); },

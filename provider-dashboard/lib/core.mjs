@@ -244,6 +244,31 @@ export class Core {
    this.audit(actor,'session.created',sid,{operator_id:op.id,game_id:gameId});return response;
   });
  }
+ resumeLaunch(op, id, input) {
+  if (this.deploymentIdentity.environment === 'production') fail(423,'PRODUCTION_GATES_PENDING');
+  const game = text(input.game_id,'game_id');
+  const player = text(input.player_ref,'player_ref',{max:120});
+  return this.transaction(() => {
+   this.ensureOperatorEnabled(op);
+   this.ensurePlayEnvironment(op,game);
+   const s = this.session(id,op.id,game);
+   const owner = this.get('SELECT player_ref FROM players WHERE id=? AND operator_id=?',s.player_id,op.id);
+   if (owner?.player_ref !== player) fail(404,'SESSION_NOT_FOUND');
+   const g = this.get('SELECT * FROM games WHERE id=?',game);
+   if (!g?.enabled || g.maintenance || !parse(op.games_json).includes(game) || this.gameMode(op,game) === 'disabled') fail(403,'GAME_UNAVAILABLE');
+   if (this.gameMode(op,game)==='preproduction' && (this.releaseMode()!=='preproduction' || this.deploymentIdentity.environment!=='preproduction')) fail(409,'PREPRODUCTION_ISOLATION_PENDING');
+   const now = this.clock();
+   if (s.status !== 'active' || s.expires_at <= now) fail(410,'SESSION_EXPIRED');
+   // A second click before exchange receives the outstanding handoff for this same ticket.
+   const pending = s.redeem_request === null && s.launch_expires_at > now;
+   const token = pending ? this.vault.open(s.launch_box) : random(36);
+   const deadline = pending ? s.launch_expires_at : Math.min(s.expires_at,now+120000);
+   if (!pending) this.run('UPDATE sessions SET launch_hash=?,launch_box=?,launch_expires_at=?,redeem_request=NULL WHERE id=?',sha(token),this.vault.seal(token),deadline,s.id);
+   return {operator_id:op.id,game_id:game,session_id:s.id,environment:this.deploymentIdentity.environment,
+    core_deployment_id:this.deploymentIdentity.deployment_id,launch_url:g.origin+g.play_path+'#softtech_launch='+token,
+    launch_expires_at:new Date(deadline).toISOString(),expires_at:new Date(s.expires_at).toISOString()};
+  });
+ }
  session(id,opId=null,gameId=null){const s=this.get('SELECT * FROM sessions WHERE id=?',id);if(!s||opId&&s.operator_id!==opId||gameId&&s.game_id!==gameId)fail(404,'SESSION_NOT_FOUND');return s;}
  sessionView(s){return {...(this.operatorV2?.view(s.id,s.operator_id)??this.identityRehearsal?.view(s.id,s.operator_id)??{}),id:s.id,operator_id:s.operator_id,game_id:s.game_id,provider:'soft-tech',environment:this.deploymentIdentity.environment,core_deployment_id:this.deploymentIdentity.deployment_id,deployment_id:this.deploymentIdentity.deployment_id,player_id:s.player_id,currency:s.currency,scale:s.scale,status:s.status==='active'&&s.expires_at<this.clock()?'expired':s.status,expires_at:s.expires_at,created_at:s.created_at,last_seen_at:s.last_seen_at,release:s.release};}
  revoke(opId,id,actor='operator'){this.session(id,opId);this.transaction(()=>{this.run("UPDATE sessions SET status='revoked' WHERE id=?",id);this.audit(actor,'session.revoked',id,{operator_id:opId});});return {session_id:id,status:'revoked',pending_round_policy:'accepted rounds remain settleable'};}

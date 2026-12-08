@@ -149,3 +149,25 @@ test('13 laporan mengembalikan tabel sandbox berdasarkan peran dan bukti periode
     if (view === 'connection') assert.equal(report.tables[0].rows[0].status, 'contract_changed');
   }
 });
+
+test('verified players have independent stable references and only their latest login ticket is eligible',async t=>{
+ const {zone,wallet,op}=pilot(t);
+ const a={viewer_id:randomUUID(),login_id:randomUUID(),authenticated_at:12345};
+ const b={viewer_id:randomUUID(),login_id:randomUUID(),authenticated_at:12345};
+ const {player_ref:alice}=await zone.bindViewer(a);
+ const {player_ref:bob}=await zone.bindViewer(b);
+ assert.notEqual(alice,bob);
+ assert.equal((await zone.bindViewer(a)).player_ref,alice);
+ assert.equal(wallet.get('SELECT balance_minor FROM accounts WHERE operator_id=? AND player_ref=?',op,alice).balance_minor,'0');
+ const key=randomUUID();
+ await zone.beginLaunch(alice,'uno-luck',key,'https://operator.example',a.login_id);
+ await zone.track(alice,'ss_alice',key);
+ assert.equal(zone.latestTicket(alice,a.login_id).session_id,'ss_alice');
+ assert.equal(zone.latestTicket(alice,b.login_id),null);
+ assert.equal(zone.latestTicket(bob,b.login_id),null);
+ const next=randomUUID();
+ await zone.beginLaunch(alice,'uno-luck',next,'https://operator.example',a.login_id);
+ assert.equal(zone.latestTicket(alice,a.login_id),null);
+ await zone.track(alice,'ss_second',next);
+ assert.equal(zone.latestTicket(alice,a.login_id).session_id,'ss_second');
+});
