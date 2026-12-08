@@ -75,12 +75,19 @@ async function roundDetails(client, entries, operator) {
   return rows;
 }
 
-export async function comparePeriod(wallet, client, env, input) {
+export async function comparePeriod(wallet, client, env, input, nativeEntries = async () => []) {
   const operator = env.XDPLAY_OPERATOR_ID, period = closedPeriod(input,wallet.clock());
   const currency = env.WALLET_PILOT_CURRENCY, scale = Number(env.WALLET_PILOT_SCALE);
-  const snapshot = () => wallet.transaction(() => ({entries:walletEntries(wallet,operator),
-    balance:wallet.reconcile(operator)}));
-  const before = snapshot();
+  async function snapshot() {
+    const local=wallet.transaction(()=>({entries:walletEntries(wallet,operator),balance:wallet.reconcile(operator)}));
+    const native=await nativeEntries();
+    local.entries.push(...native);
+    local.balance.transactions+=native.length;
+    local.balance.ledger_entries+=native.filter(e=>e.status==='applied').length;
+    if(native.some(e=>!e.ledger_valid)) local.balance.status='mismatch';
+    return local;
+  }
+  const before = await snapshot();
   // Inventaris dimulai dari wallet. Reserve lama tetap ikut jika Core menutup ronde dalam periode ini.
   const candidates = before.entries.filter(x=>x.created_at < Date.parse(period.to));
   const detail = await roundDetails(client,candidates,operator);
@@ -119,7 +126,7 @@ export async function comparePeriod(wallet, client, env, input) {
   const report=await reconcile({invoiceBasis:async page=>{
     const result=await client.invoiceBasis(page); pages.push(result); return result;
   }},source,operator,env.XDPLAY_AUDIENCE);
-  const after=snapshot();
+  const after=await snapshot();
   if (sha(before)!==sha(after)) fault(409,'WALLET_CHANGED_DURING_READ');
   if (before.balance.status!=='matched') exceptions.push({reason:'wallet_balance_mismatch'});
   report.exceptions.push(...exceptions);

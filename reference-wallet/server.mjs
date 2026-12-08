@@ -1,3 +1,6 @@
+import {createRequire} from 'node:module';
+const require = createRequire(import.meta.url);
+import {WeTubeCoins} from './wetube-coins.mjs';
 import http from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -10,7 +13,7 @@ const bodyLimit=65536;
 async function body(req){let size=0;const parts=[];for await(const chunk of req){size+=chunk.length;if(size>bodyLimit)throw new WalletFault(413,'BODY_TOO_LARGE');parts.push(chunk);}return Buffer.concat(parts).toString('utf8');}
 function json(raw){try{const p=JSON.parse(raw);if(!p||typeof p!=='object'||Array.isArray(p))throw Error();return p;}catch{throw new WalletFault(400,'INVALID_JSON');}}
 const send=(res,status,data)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});res.end(JSON.stringify(data));};
-export function createWalletServer({env=process.env,clock=Date.now}={}){
+export function createWalletServer({env=process.env,clock=Date.now,coinPool}={}){
  const wallet=new ReferenceWallet({env,clock});const rate=new Map();const processBootId=randomUUID();
  if(env.WALLET_PILOT_OPERATOR_ID){
   try{
@@ -20,7 +23,31 @@ export function createWalletServer({env=process.env,clock=Date.now}={}){
   }catch(error){wallet.close();throw error;}
  }
  const credentials=env.WETUBE_ADAPTER_TOKEN ? createCredentialStore(env,wallet) : null;
- const zone=credentials ? createGameZone(wallet,credentials,env) : null;
+ const pool=coinPool ?? (credentials && env.WALLET_ENVIRONMENT==='sandbox' && env.WETUBE_GAME_COIN_DATABASE_URL ?
+    new (require('pg').Pool)({connectionString:env.WETUBE_GAME_COIN_DATABASE_URL,max:4,connectionTimeoutMillis:5000,statement_timeout:10000}) : null);
+ const nativeCoins=pool ? new WeTubeCoins(pool) : null;
+ const zone=credentials ? createGameZone(wallet,credentials,env,nativeCoins) : null;
+ async function performGameCallback(op,action,p) {
+   if(p.operator_id!==op.id) throw new WalletFault(403,'OPERATOR_MISMATCH');
+   if(p.currency!==op.currency || p.scale!==op.scale) throw new WalletFault(422,'CURRENCY_MISMATCH');
+   const viewer=wallet.get('SELECT viewer_id FROM wetube_pilot_viewer WHERE operator=? AND player_ref=?',op.id,p.player_ref);
+   if(!viewer && p.player_ref!==env.WALLET_PILOT_PLAYER_REF) throw new WalletFault(403,'PLAYER_BINDING_REQUIRED');
+   // Historic reference-wallet rounds stay on their original ledger across the cutover.
+   const oldId=typeof p.transaction_id==='string' && wallet.get('SELECT 1 FROM transactions WHERE operator_id=? AND id=?',op.id,p.transaction_id);
+   const oldRound=typeof p.round_id==='string' && wallet.get('SELECT 1 FROM transactions WHERE operator_id=? AND round_id=?',op.id,p.round_id);
+   if(action!=='balance' && (oldId || (action!=='status' && oldRound))) return wallet.durable(()=>wallet.perform(op,action,p));
+   const source=zone.policy.current().coin_source;
+   if(!source && !nativeCoins) return wallet.durable(()=>{
+     if(zone.policy.current().coin_source) throw new WalletFault(409,'GAME_COIN_SOURCE_CHANGED');
+     return wallet.perform(op,action,p);
+   });
+   if(!source) throw new WalletFault(409,'GAME_COIN_SOURCE_REQUIRED');
+   if(!nativeCoins) throw new WalletFault(503,'WETUBE_COMMERCE_UNAVAILABLE');
+   if(!viewer) throw new WalletFault(403,'PILOT_VIEWER_REQUIRED');
+   const canReserve=action!=='debit' || !!wallet.get("SELECT 1 FROM wetube_viewer_sessions WHERE operator=? AND player_ref=? AND session_id=? AND revocation='active'",op.id,p.player_ref,p.session_id??'');
+   try {return await nativeCoins.perform(action,p,viewer.viewer_id,source,canReserve);}
+   catch(e){if(e instanceof WalletFault) throw e; throw new WalletFault(503,'WETUBE_COMMERCE_UNAVAILABLE');}
+ }
  const adapter=createSandboxAdapter(env,undefined,credentials,zone);
  const server=http.createServer(async(req,res)=>{
   try{
@@ -92,7 +119,9 @@ export function createWalletServer({env=process.env,clock=Date.now}={}){
    // already committed the nonce and fault selection; synchronous reads now see
    // committed state without a second writer admission. Mutations stay durable.
    const perform=()=>wallet.perform(op,action,p,{reject:fault?.kind==='reject'});
-   const receipt=action==='balance'||action==='status'?perform():await wallet.durable(perform);
+   const receipt=zone && op.id===env.XDPLAY_OPERATOR_ID
+     ? await performGameCallback(op,action,p)
+     : action==='balance'||action==='status'?perform():await wallet.durable(perform);
    if(fault?.kind==='after_disconnect'){req.socket.destroy();return;}
    if(fault?.kind==='after_timeout')await new Promise(r=>setTimeout(r,fault.delay_ms));
    if(!res.destroyed)send(res,200,receipt);
@@ -101,6 +130,6 @@ export function createWalletServer({env=process.env,clock=Date.now}={}){
  server.headersTimeout=10000;server.requestTimeout=15000;server.keepAliveTimeout=5000;
  const recovery=zone?setInterval(()=>{void zone.recoverRevocations().catch(()=>{});},30000):null;
  recovery?.unref();
- server.on('close',()=>{if(recovery)clearInterval(recovery);wallet.close();});return {server,wallet};
+ server.on('close',()=>{if(recovery)clearInterval(recovery);if(pool && !coinPool)void pool.end();wallet.close();});return {server,wallet};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const {server}=createWalletServer();server.listen(Number(process.env.PORT||8080),'0.0.0.0',()=>console.log('reference-wallet.ready',JSON.stringify({environment:process.env.WALLET_ENVIRONMENT,production_enabled:false})));for(const sig of ['SIGTERM','SIGINT'])process.on(sig,()=>server.close(()=>process.exit(0)));}
