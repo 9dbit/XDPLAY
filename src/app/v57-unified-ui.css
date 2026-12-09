@@ -52,7 +52,7 @@ html,body{background:#f2f2f3!important;color:var(--v57-grey)!important;}
 .side-panel .brand-logo img{
  display:block!important;width:min(100%,225px)!important;height:92px!important;
  max-height:92px!important;object-fit:contain!important;
- filter:drop-shadow(0 3px 7px #a54bc52e)!important;
+ filter:none!important;
 }
 .side-panel .brand-logo span{
  display:block!important;margin:0!important;color:#89818d!important;
