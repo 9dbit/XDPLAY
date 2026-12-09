@@ -180,7 +180,7 @@ function SiteFooter({ navigate }: { navigate: (href: string) => void }) {
       </div>
       <div className="footer-baseline">
         <div className="footer-brand"><img src={logo} alt="XDPLAY" width={2172} height={724} style={{filter:"none"}}/><span>Creative worlds.<br/>Intelligent technology.</span></div>
-        <div className="footer-nav">{links.map(link => <button key={link.path} onClick={() => navigate(link.path)}>{link.label}</button>)}<a href="/verify">Verifikasi game</a></div>
+        <div className="footer-nav">{links.map(link => <button key={link.path} onClick={() => navigate(link.path)}>{link.label}</button>)}</div>
       </div>
       <div className="footer-legal"><span>© 2026 XDPLAY. ALL RIGHTS RESERVED.</span><span>BUILT FOR IMAGINATION · MADE FOR PLAY.</span></div>
     </footer>
