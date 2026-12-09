@@ -124,7 +124,7 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
   }
   if(method!=='GET'&&method!=='HEAD')fail(405,'METHOD_NOT_ALLOWED');
   const file=path==='/'?'/index.html':path;
-  if(!['/index.html','/app.js','/staff.js','/style.css','/core.css','/Minecraft.woff2','/logo.png'].includes(file))fail(404,'NOT_FOUND');
+  if(!['/index.html','/app.js','/staff.js','/style.css','/core.css','/Minecraft.woff2','/logo.png','/xdplay-logo-locked.webp'].includes(file))fail(404,'NOT_FOUND');
   const bytes=await readFile(resolve(root,'.'+file)),type=types[extname(file)]||'application/octet-stream';
   send(res,200,method==='HEAD'?'':bytes,type,{'Cache-Control':file.endsWith('.html')?'no-store':'public, max-age=60','Content-Security-Policy':"default-src 'self'; img-src 'self' data: https://soft-tech-web-production.up.railway.app; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"});
  }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.code||'INTERNAL_ERROR',message:e instanceof Fault?e.message:'Request failed safely; use original request ID to retry'});else res.destroy();if(!(e instanceof Fault))console.error('provider.error',e?.message);}
