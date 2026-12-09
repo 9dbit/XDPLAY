@@ -40,7 +40,7 @@ jobs:
             git diff --cached --name-only | while IFS= read -r path; do
               case "$path" in
                 src/app/api/*|*.css) echo "Unexpected protected change: $path"; exit 1;;
-                src/*|package.json|scripts/verify-ui-lock.mjs|scripts/rebrand-xdplay.mjs|scripts/rebrand-xdplay.test.mjs|scripts/xdplay-public-qa.mjs|.github/workflows/xdplay-rebrand.yml|public/assets/xdplay-* ;;
+                src/*|package.json|scripts/verify-ui-lock.mjs|scripts/rebrand-xdplay.mjs|scripts/rebrand-xdplay.test.mjs|scripts/xdplay-public-qa.mjs|.github/workflows/xdplay-rebrand.yml|public/assets/xdplay-*) ;;
                 *) echo "Unexpected change: $path"; exit 1;;
               esac
             done
