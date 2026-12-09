@@ -17,3 +17,24 @@ test('operator adapter restricts launch to the funded sandbox player and the ope
  api.launch=async()=>({operator_id:'op_wetube',game_id:'uno-luck',launch_url:'https://other.example/#softtech_launch=wrong'});
  await assert.rejects(adapter.launch({game_id:'uno-luck',player_ref:'qa'},'sample-action'),/UNEXPECTED_PROVIDER_LAUNCH/);
 });
+
+test('round history uses the bound viewer and rejects a foreign operator or closed login',async()=>{
+  const env={WALLET_ENVIRONMENT:'sandbox',WETUBE_ADAPTER_TOKEN:randomBytes(32).toString('hex'),
+    XDPLAY_OPERATOR_ID:'op_wetube',WALLET_PILOT_OPERATOR_ID:'op_wetube',WALLET_PILOT_PLAYER_REF:'qa',
+    XDPLAY_AUDIENCE:'pilot-core',WETUBE_GAME_ZONE_URL:'https://operator.example/game'};
+  let signedIn=true, owner='op_wetube', calls=0;
+  const zone={knownViewer:(p,l)=>signedIn && p==='me' && l==='current'};
+  const api={recentVerifications:async player=>{
+    assert.equal(player,'me');calls++;
+    return {environment:'sandbox',operator_id:owner,core_deployment_id:'pilot-core',receipts:[]};
+  }};
+  const adapter=createSandboxAdapter(env,api,null,zone);
+  const request={player_ref:'me',login_id:'current'};
+  await assert.rejects(adapter.roundHistory({...request,player_ref:'other'}),/PILOT_LOGIN_REQUIRED/);
+  assert.equal(calls,0);
+  assert.deepEqual((await adapter.roundHistory(request)).receipts,[]);
+  owner='op_other';
+  await assert.rejects(adapter.roundHistory(request),/INVALID_PROVIDER_RECEIPTS/);
+  signedIn=false;
+  await assert.rejects(adapter.roundHistory(request),/PILOT_LOGIN_REQUIRED/);
+});

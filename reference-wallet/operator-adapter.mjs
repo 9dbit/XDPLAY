@@ -36,6 +36,16 @@ export function createSandboxAdapter(env, client, credentials, zone) {
       if(zone && !await zone.track(input.player_ref,result.session_id,actionId)) reject(409,'SESSION_REVOKED');
       return result;
     },
+    async roundHistory(input) {
+      const {player_ref,login_id} = input ?? {};
+      if (!zone?.knownViewer(player_ref,login_id)) reject(403,'PILOT_LOGIN_REQUIRED');
+      const result = await api().recentVerifications(player_ref);
+      if (result.operator_id !== env.XDPLAY_OPERATOR_ID || result.environment !== 'sandbox' ||
+          result.core_deployment_id !== env.XDPLAY_AUDIENCE || !Array.isArray(result.receipts) ||
+          result.receipts.length > 20) reject(502,'INVALID_PROVIDER_RECEIPTS');
+      if (!zone.knownViewer(player_ref,login_id)) reject(403,'PILOT_LOGIN_REQUIRED');
+      return result;
+    },
     async continuation(input, resume = false) {
       const {player_ref,login_id,session_id} = input;
       const latest = () => zone?.latestTicket(player_ref,login_id);

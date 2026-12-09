@@ -13,7 +13,7 @@ const rights = {
   publish:['integration'],revoke:['revoker'],compare:['finance','wallet'],review:['approver'],
   annotate:['finance','wallet'],contract:['finance'],coin_source:['finance'],currency:['finance'],invoice:['finance'],export:['exporter'],
 };
-const expectedSchema='727df552588747ef9ef174a73a7a246d30956d21d230cc2c80bc5b09c45f1636';
+const expectedSchema='5f86e4faa0afdcad89342eeff22dc11327e36de9bd37e2485cffa13f02445fac';
 const uuid = value => typeof value==='string' && /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value);
 const reference = value => typeof value==='string' && /^[\w:-]{1,160}$/.test(value);
 const subset=(row,keys)=>Object.fromEntries(keys.map(key=>[key,row[key]??null]));

@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {Core} from './lib/core.mjs';
+import {apiIdentity, operatorReceipt, publicCheckLimit, publicReceipt, recentReceipts} from './lib/authenticity.mjs';
 import {walletTransportStatus} from './lib/wallet.mjs';
 import {startOffsiteBackup} from './lib/offsite-backup.mjs';
 import {backupReadiness} from './lib/backup-readiness.mjs';
@@ -26,6 +27,7 @@ async function prepareQualification(){
  catch(e){qualificationState={enabled:true,ready:false,error:'QUALIFICATION_BOOTSTRAP_PENDING'};console.error('provider.qualification_pending',e.message);qualificationTimer=setTimeout(prepareQualification,15000);qualificationTimer.unref();}
 }
 const rate=new Map();
+const limitPublicCheck=publicCheckLimit();
 let backupState={enabled:env.OFFSITE_BACKUP_ENABLED==='true',last:null};
 const backupEnv={...env,CORE_DB_PATH:core.databasePath};
 const backupRunner=startOffsiteBackup({env:backupEnv,onStatus:status=>{const proof={...status,source_commit:env.RAILWAY_GIT_COMMIT_SHA||'local'};backupState={enabled:true,last:proof};console.log('provider.offsite_backup',JSON.stringify(proof));}});
@@ -45,6 +47,12 @@ async function handleRequest(req,res,phaseLease){
   const u=new URL(req.url||'/','http://localhost'),path=u.pathname,method=req.method||'GET';
   if(path==='/health/backup'&&method==='GET'){const report=backupReadiness(backupState,{env});send(res,report.ok?200:503,report);return;}
   if(path==='/health'&&method==='GET'){const volume=platformHealth(env);core.get('SELECT 1');const last=core.get('SELECT id,status,updated_at FROM selftests ORDER BY created_at DESC LIMIT 1');send(res,200,{ok:true,status:'ok',app:'soft-tech-provider-core',version:'1.1.0',environment:core.deploymentIdentity.environment,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,production_enabled:false,qualification:qualificationState,platform_deployment_id:volume.platform_deployment_id,persistent_volume:volume.native_volume,process_boot_id:processBootId,uptime_seconds:Math.floor(process.uptime()),memory_rss_bytes:process.memoryUsage().rss,cpu_usage_microseconds:process.cpuUsage(),durable_journal:core.journal.status(),sqlite_writes:core.writeMetrics,wallet_transport:walletTransportStatus(),core_phases:corePhases.snapshot(),persistent:volume.native_volume.verified,replicas_supported:1,acceptance:last||null,source_commit:env.RAILWAY_GIT_COMMIT_SHA||'local'});return;}
+  if(path==='/public/v1/verify-round' && method==='POST'){
+   limitPublicCheck(authIp(req));
+   const data=json(await readBody(req));
+   if(!data || Object.keys(data).length!==1)fail(404,'RECEIPT_NOT_FOUND');
+   send(res,200,publicReceipt(core,data.code));return;
+  }
   if(path.startsWith('/api/v4/agency-game/')){
    if(method!=='POST')fail(405,'METHOD_NOT_ALLOWED');const raw=await readBody(req);const authentication=corePhases.authStart();let key;
    try{key=await core.authenticateDurable({method,path:u.pathname+u.search,body:raw,headers:req.headers},true);}catch(error){corePhases.increment('auth_failures');throw error;}finally{corePhases.authResume(authentication);}
@@ -55,6 +63,22 @@ async function handleRequest(req,res,phaseLease){
    const raw=method==='POST'?await readBody(req):'';const authentication=corePhases.authStart();let p;
    try{p=await core.authenticateDurable({method,path:u.pathname+u.search,body:raw,headers:req.headers});}catch(error){corePhases.increment('auth_failures');throw error;}finally{corePhases.authResume(authentication);}const op=p.operator;
    const data=raw?json(raw):{};
+   if(path==='/v1/api-identity' && method==='POST'){
+    core.requireScope(p,'games:read');
+    if(!data || Object.keys(data).length!==1)fail(422,'INVALID_CHALLENGE');
+    send(res,200,apiIdentity(core,p,data.challenge));return;
+   }
+   if(path==='/v1/round-verifications' && method==='POST'){
+    core.requireScope(p,'reports:read');
+    if(!data || Object.keys(data).length!==1)fail(422,'INVALID_PLAYER_REF');
+    send(res,200,await recentReceipts(core,op,data.player_ref));return;
+   }
+   const receipt=path.match(/^\/v1\/rounds\/(rd_[\w-]+)\/verification$/);
+   if(receipt && method==='POST'){
+    core.requireScope(p,'reports:read');
+    if(!data || typeof data!=='object' || Array.isArray(data) || Object.keys(data).length)fail(422,'UNKNOWN_FIELD');
+    send(res,200,await operatorReceipt(core,op,receipt[1]));return;
+   }
    if(path==='/v1/games'&&method==='GET'){core.requireScope(p,'games:read');core.ensureOperatorEnabled(op);send(res,200,{games:core.games(op)});return;}
    if(path==='/v1/game-launches'&&method==='POST'){core.requireScope(p,'sessions:write');if(Object.keys(data).some(k=>!['game_id','player_ref','currency','return_url'].includes(k)))fail(422,'UNKNOWN_FIELD');send(res,200,core.createLaunch(op,data,req.headers['idempotency-key'],'operator:'+op.id));return;}
    const resume = path.match(/^\/v1\/sessions\/(ss_[\w-]+)\/resume$/);

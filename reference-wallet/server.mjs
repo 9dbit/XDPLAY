@@ -84,6 +84,9 @@ export function createWalletServer({env=process.env,clock=Date.now,coinPool}={})
      const p=json(await body(req)),result=await zone.revokeViewer(p.player_ref,p.login_id);
      send(res,result.pending?202:200,result);return;
     }
+    if(req.method==='POST' && pathname==='/operator/round-history'){
+      send(res,200,await adapter.roundHistory(json(await body(req))));return;
+    }
     if(req.method==='GET' && pathname==='/operator/games'){send(res,200,{games:(await adapter.games()).map(g=>({id:g.id,name:g.name}))});return;}
     if(req.method==='POST' && ['/operator/current-session','/operator/resume'].includes(pathname)){
       send(res,200,await adapter.continuation(json(await body(req)),pathname==='/operator/resume'));return;

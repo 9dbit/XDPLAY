@@ -90,3 +90,18 @@ test('oversized, malformed and wrong-audience replies fail closed without a fall
   const wrong = createOperatorClient(config, {fetchImpl: async () => reply({...bound, core_deployment_id: 'core-wrong-audience'})});
   await assert.rejects(wrong.launch({game_id: 'uno-luck', player_ref: 'p'}, {idempotencyKey: 'business-key'}), error('CORE_BINDING_MISMATCH', 200, true));
 });
+
+test('API identity binds a fresh challenge to this credential and deployment', async () => {
+  let first;
+  let stale = false;
+  const client = createOperatorClient(config, {fetchImpl: async (url, options) => {
+    assert.equal(url, config.origin + '/v1/api-identity');
+    const {challenge} = JSON.parse(options.body);
+    if (!first) first = challenge;
+    const message = ['xdplay.api-identity.v1', config.environment, config.audience, config.keyId, stale ? first : challenge].join('\n');
+    return reply({...bound, signature: createHmac('sha256',config.secret).update(message).digest('hex')});
+  }});
+  assert.deepEqual(await client.verifyApi(),{environment:config.environment,deployment_id:config.audience});
+  stale = true;
+  await assert.rejects(client.verifyApi(),error('INVALID_CORE_IDENTITY'));
+});

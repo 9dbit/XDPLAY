@@ -1,6 +1,7 @@
 import {readFileSync,chmodSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {catalog} from './catalog.mjs';
+import {verificationCode} from './authenticity.mjs';
 import {Fault,fail,sha,random,equal,canonical,canonicalV2,mac,vault,text,units,originURL} from './security.mjs';
 import {walletCall,WalletError} from './wallet.mjs';
 import {openDeploymentDatabase} from './deployment-identity.mjs';
@@ -401,7 +402,10 @@ export class Core {
   if(action==='status')return this.status(key,p);
   if(action==='round-status')return this.roundStatus(key,p);
   if(action==='reserve')return this.reserve(key,p);
-  if(action==='settle')return this.settle(key,p);
+  if(action==='settle'){
+   const result=await this.settle(key,p);
+   return {...result,verification_code:verificationCode(this,this.round(result.id))};
+  }
   if(action==='void')return this.voidRound(key,p);
   fail(404,'UNSUPPORTED_ENGINE_ACTION');
  }
