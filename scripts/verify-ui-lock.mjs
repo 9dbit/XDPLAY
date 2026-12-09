@@ -27,7 +27,7 @@ const locked = {
   "src/app/v5-desktop.css": "1b7215c48244951bd662d48121f1c7821bfdd2ea",
   "src/app/v52-mobile.css": "bc73db7c90e31ad7f896865d306bf58eb7733547",
   "src/app/v57-unified-ui.css": "fb9eb8fb6fd082c66764974844c9c539092d490e",
-  "src/app/v58-landscape-games.css": "e6bc61d924c87d917a61c8931d9d58e659d0f83e",
+  "src/app/v58-landscape-games.css": "96ec292a4194730340ed907179911036b4615a6b",
   "src/components/motion.tsx": "6eb8e5bb0e5fac653d31a8fcbd7fa4a3e09de5d1",
   "src/components/portal.tsx": "f4605c307c45a9d4c3c192a43ccbaf16e16677b4",
   "src/components/v5-desktop-hero.tsx": "2b7c034c415339d51df323097f853913f32cdc3c",
