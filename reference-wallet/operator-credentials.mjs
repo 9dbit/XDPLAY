@@ -45,6 +45,7 @@ export function createCredentialStore(env, wallet, clientFactory = createOperato
       const candidate = client(key_id, secret);
       const end = wallet.clock() - 60000;
       try {
+        await candidate.verifyApi();
         const [catalog, usage] = await Promise.all([candidate.games(), candidate.usage({
           from: new Date(end-1000).toISOString(), to: new Date(end).toISOString(),
         })]);

@@ -1,6 +1,6 @@
 // Node-only backend client for the protected /v1 API. Never import into browser
 // bundles or send this client's credentials, headers or launch tokens to logs.
-import {createHash, createHmac, randomBytes} from 'node:crypto';
+import {createHash, createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 export class OperatorClientError extends Error {
@@ -107,6 +107,20 @@ export function createOperatorClient({origin, keyId, secret, environment, audien
 
   return Object.freeze({
     games: () => call('/v1/games'),
+    verifyApi: async () => {
+      const challenge = randomBytes(24).toString('hex');
+      const data = await call('/v1/api-identity', {body: {challenge}, bind: true});
+      const message = ['xdplay.api-identity.v1', environment, audience, keyId, challenge].join('\n');
+      const expected = createHmac('sha256', secret).update(message).digest();
+      if (typeof data.signature !== 'string' || !/^[a-f0-9]{64}$/.test(data.signature) ||
+          !timingSafeEqual(expected, Buffer.from(data.signature, 'hex'))) invalid('INVALID_CORE_IDENTITY');
+      return {environment, deployment_id: audience};
+    },
+    recentVerifications: player => {
+      if (!text(player,150)) invalid('INVALID_PLAYER_REF');
+      return call('/v1/round-verifications', {body:{player_ref:player},bind:true});
+    },
+    roundVerification: id => call('/v1/rounds/' + resourceId(id, 'rd') + '/verification', {body: {}}),
     schema: () => call('/v1/openapi.json'),
     launch: (input, {idempotencyKey} = {}) => {
       if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['game_id', 'player_ref', 'currency', 'return_url'].includes(key)) ||

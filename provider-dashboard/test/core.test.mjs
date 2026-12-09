@@ -7,6 +7,7 @@ import {Core} from '../lib/core.mjs';
 import {random,signer,sha} from '../lib/security.mjs';
 import {WalletError,walletCall,isPublicIP} from '../lib/wallet.mjs';
 import {spec} from '../lib/docs.mjs';
+import {operatorReceipt, publicReceipt, apiIdentity, publicCheckLimit, recentReceipts} from '../lib/authenticity.mjs';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import {StaffAuth} from '../lib/staff-auth.mjs';
@@ -104,4 +105,48 @@ test('continue returns the same ticket with its original deadline and isolates p
  assert.notEqual(fresh.session_id,start.session_id);
  redeem(core,fresh);core.revoke(a.id,fresh.session_id);
  assert.throws(()=>core.resumeLaunch(core.operator(a.id),fresh.session_id,payload),code('SESSION_EXPIRED'));
+});
+
+test('round verification survives restart, isolates operators and returns only public fields', async t => {
+ const f = fixture(t), a = f.operator(), b = f.operator('Other operator'), game = ids[0];
+ const s = redeem(f.core, launch(f.core,a.operator)), key = {game};
+ const round = await f.core.reserve(key, {tenant_id:a.operator.id,session_id:s.session_id,
+   round_ref:'proof-one',stake:'100',max_payout:'1000'});
+ await assert.rejects(operatorReceipt(f.core,a.operator,round.id), code('ROUND_NOT_SETTLED'));
+ const close = {tenant_id:a.operator.id,round_id:round.id,payout:'250',evidence:'signed-engine-result'};
+ const settled = await f.core.engineAction(key,'settle',close);
+ const proof = settled.verification_code;
+ assert.match(proof,/^XD1-[0-9A-F]{32}$/);
+ f.restart();
+ assert.equal((await f.core.engineAction(key,'settle',close)).verification_code,proof);
+ await assert.rejects(operatorReceipt(f.core,b.operator,round.id),code('ROUND_NOT_FOUND'));
+ assert.deepEqual(await operatorReceipt(f.core,a.operator,round.id),{verification_code:proof});
+ assert.deepEqual(publicReceipt(f.core,proof),{game_id:game,game_name:'UNO LUCK',
+   environment:'sandbox',settled_at:new Date(f.now()).toISOString()});
+ assert.throws(()=>publicReceipt(f.core,s.session_id),code('RECEIPT_NOT_FOUND'));
+ const history = await recentReceipts(f.core,a.operator,'player-1');
+ assert.equal(history.receipts[0].verification_code,proof);
+ assert.deepEqual((await recentReceipts(f.core,b.operator,'player-1')).receipts,[]);
+ assert.deepEqual((await recentReceipts(f.core,a.operator,'another-player')).receipts,[]);
+ f.core.run('DELETE FROM verification_receipts WHERE round_id=?',round.id);
+ const results = await Promise.all([operatorReceipt(f.core,a.operator,round.id),operatorReceipt(f.core,a.operator,round.id)]);
+ assert.deepEqual(results[0],results[1]);
+ f.tick(30*24*60*60*1000);
+ assert.throws(()=>publicReceipt(f.core,results[0].verification_code),code('RECEIPT_NOT_FOUND'));
+ await assert.rejects(operatorReceipt(f.core,a.operator,round.id),code('RECEIPT_EXPIRED'));
+});
+
+test('public verification budget resets and API identity requires an active operator key', t => {
+ const f = fixture(t), a = f.operator(), keyId = a.credential.key_id;
+ const principal = {operator:a.operator,key_id:keyId};
+ const challenge = '2a'.repeat(24);
+ const proof = apiIdentity(f.core,principal,challenge);
+ assert.match(proof.signature,/^[a-f0-9]{64}$/);
+ assert.throws(()=>apiIdentity(f.core,principal,'wrong'),code('INVALID_CHALLENGE'));
+ f.core.run('UPDATE api_keys SET revoked_at=? WHERE id=?',f.now(),keyId);
+ assert.throws(()=>apiIdentity(f.core,principal,challenge),code('INVALID_SIGNATURE'));
+ const allow = publicCheckLimit(f.now);
+ for (let i=0;i<300;i++) allow('peer');
+ assert.throws(()=>allow('peer'),code('VERIFICATION_RATE_LIMIT'));
+ f.tick(60000); allow('peer');
 });

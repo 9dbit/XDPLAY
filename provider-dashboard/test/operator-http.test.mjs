@@ -61,6 +61,22 @@ test('independent operator HTTP conformance: signed game listing, launch, tenant
   assert.equal(sandbox.status,200);
   const a=await makeOperator('Conformance Operator A'),b=await makeOperator('Conformance Operator B');
   assert.notEqual(a.credential.key_id,b.credential.key_id);
+  const identityUrl=base+'/v1/api-identity', challenge=randomBytes(24).toString('hex');
+  const identity=await fetch(identityUrl,signed({url:identityUrl,method:'POST',body:JSON.stringify({challenge}),credential:a.credential}));
+  assert.equal(identity.status,200);
+  const proof=await identity.json();
+  const expected=['xdplay.api-identity.v1','sandbox',health.deployment_identity.deployment_id,a.credential.key_id,challenge].join('\n');
+  assert.equal(proof.signature,createHmac('sha256',a.credential.secret).update(expected).digest('hex'));
+  const receiptPath=base+'/v1/rounds/rd_missing/verification';
+  const missing=await fetch(receiptPath,signed({url:receiptPath,method:'POST',body:'{}',credential:a.credential}));
+  assert.equal(missing.status,404);assert.equal((await missing.json()).error,'ROUND_NOT_FOUND');
+  const anonymous=await fetch(receiptPath,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  assert.equal(anonymous.status,401);
+  const lookup=await fetch(base+'/public/v1/verify-round',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({code:'XD1-'+'00'.repeat(16)})});
+  assert.equal(lookup.status,404);assert.equal((await lookup.json()).error,'RECEIPT_NOT_FOUND');
+  assert.equal(lookup.headers.get('cache-control'),'no-store');
+
   const releaseRequest=await fetch(base+'/api/release-requests',{method:'POST',headers:{Cookie:cookie,'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify({operator_id:a.operator.id,game_id:'uno-luck',mode:'preproduction'})});
   assert.equal(releaseRequest.status,403,'Shared sandbox access cannot request releases');
   assert.equal((await releaseRequest.json()).error,'NAMED_STAFF_REQUIRED');

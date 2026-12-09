@@ -99,3 +99,16 @@ CREATE TABLE IF NOT EXISTS staff_release_signoffs(
 );
 CREATE TRIGGER IF NOT EXISTS staff_signoffs_immutable_update BEFORE UPDATE ON staff_release_signoffs BEGIN SELECT RAISE(ABORT,'staff signoffs are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS staff_signoffs_immutable_delete BEFORE DELETE ON staff_release_signoffs BEGIN SELECT RAISE(ABORT,'staff signoffs are immutable'); END;
+
+CREATE TABLE IF NOT EXISTS verification_receipts (
+  round_id TEXT PRIMARY KEY REFERENCES rounds(id) ON DELETE CASCADE,
+  code TEXT NOT NULL UNIQUE DEFAULT ('XD1-' || upper(hex(randomblob(16))))
+);
+CREATE TRIGGER IF NOT EXISTS issue_settled_round_receipt
+AFTER UPDATE OF status ON rounds
+WHEN NEW.status = 'settled' AND OLD.status <> 'settled'
+BEGIN
+  INSERT INTO verification_receipts (round_id) VALUES (NEW.id);
+END;
+CREATE INDEX IF NOT EXISTS settled_rounds_by_player
+  ON rounds(operator_id,player_id,finished_at DESC) WHERE status='settled';

@@ -24,7 +24,9 @@ test('admin sandbox credentials are verified, isolated, durable and used by the 
   let wallet = new ReferenceWallet({env});
   t.after(() => {wallet.close();rmSync(dir,{recursive:true,force:true});});
   const candidate = {key_id:key(), secret:token(), revision:0, actor:randomUUID()};
+  let identityVerified = false;
   const factory = ({keyId,secret}) => ({
+    verifyApi:async()=>{if (!identityVerified) throw Error('INVALID_CORE_IDENTITY');},
     games:async()=>({games:[{id:keyId,enabled:true,maintenance:false,operator_mode:'sandbox'}]}),
     usage:async()=>({operator_id:secret===candidate.secret?operator:'op_other',environment:'sandbox',core_deployment_id:env.XDPLAY_AUDIENCE}),
   });
@@ -34,6 +36,9 @@ test('admin sandbox credentials are verified, isolated, durable and used by the 
   }
   store.authorize('Bearer '+env.WETUBE_GAME_ZONE_CONFIG_TOKEN);
   assert.deepEqual(store.status(),{key_suffix:env.XDPLAY_KEY_ID.slice(-4),revision:0});
+  await assert.rejects(store.apply(candidate,true),/VERIFICATION_UNAVAILABLE/);
+  assert.equal(store.status().revision,0);
+  identityVerified = true;
   await store.apply(candidate,false);
   assert.equal(wallet.get('SELECT count(*) AS n FROM xdplay_credentials').n,0);
   await assert.rejects(store.apply({...candidate,secret:token()},true),/OPERATOR_MISMATCH/);
