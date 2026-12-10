@@ -1,0 +1,7 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY qualification/gateway.mjs qualification/gateway.mjs
+COPY reference-wallet/wallet.mjs reference-wallet/wallet.mjs
+USER node
+EXPOSE 8080
+CMD ["node","qualification/gateway.mjs"]

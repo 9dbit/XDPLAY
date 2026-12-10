@@ -45,7 +45,7 @@ function validateReport(gate,files,target,at){
     Number.isFinite(m.peak_memory_bytes)&&m.peak_memory_bytes>0&&Number.isFinite(m.memory_limit_bytes)&&m.peak_memory_bytes<=m.memory_limit_bytes)));
   if(![500,1000].includes(n)||r.requested_concurrent_sessions!==n||r.active_sessions_at_barrier!==n||r.sessions_with_completed_rounds!==n||r.reconciliation?.status!=='PASS'||
      !resourcePass||!['concurrent_sessions','all_sessions_played','no_round_failures','exactly_once_reconciliation','duplicate_native_results','request_error_rate','round_latency'].every(k=>r.gates?.[k]===true)||
-     (gate==='soak'&&!(r.actual_execution_seconds>=3600&&r.gates.soak_duration===true)))fail(422,'NATIVE_CAPACITY_OR_DURATION_UNVERIFIED');
+     (gate==='soak'&&!(r.duration_target_seconds===3600&&r.actual_execution_seconds>=3600&&Date.parse(r.play_finished_at)<=at&&Date.parse(r.play_finished_at)-Date.parse(r.barrier_at)>=3600000&&r.gates.soak_duration===true)))fail(422,'NATIVE_CAPACITY_OR_DURATION_UNVERIFIED');
  }
 }
 export function assembleReview(data,target,now){
