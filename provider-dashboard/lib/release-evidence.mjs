@@ -41,7 +41,7 @@ export function certifiedWalletProfiles(profiles, receipts) {
  const hashes = new Set(receipts.map(receipt=>receipt.operator_id + '/' + receipt.wallet_profile_sha256));
  return profiles.filter(profile=>hashes.has(profile.id + '/' + walletProfileDigest(profile))).map(profile=>profile.id);
 }
-export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,now=Date.now()}={}){
+export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,reviewReceipt,now=Date.now()}={}){
  const result={schema_version:1,ready:false,verified_at:new Date(now).toISOString(),target:expectedTarget||null,required_gates:Object.keys(GATE_REQUIREMENTS).length,gates:{},approval_errors:[],errors:[],does_not_activate_production:true};
  if(!registry||registry.schema_version!==1||!Array.isArray(registry.keys)||registry.keys.length===0){result.errors.push('NO_TRUSTED_REVIEWER_KEYS');return result;}
  if(!expectedTarget||expectedTarget.environment!=='production'||typeof expectedTarget.deployment_id!=='string'||!expectedTarget.source_commits||['core','uno','mahjong','skygate','wallet'].some(k=>!/^[a-f0-9]{40}$/.test(expectedTarget.source_commits[k]||''))){result.errors.push('INVALID_EXPECTED_TARGET');return result;}
@@ -93,13 +93,25 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarge
   ['uno','mahjong','skygate'].every(engine=>recoveryProof.recovered_engine_commits?.[engine]===expectedTarget.source_commits[engine]);
  // The final release signatures cover the exact audit receipt for a physical original.
  // Only the server supplies ownerOriginal, from its live staff and audit records.
- const evidenceSet=ownerOriginal===undefined ? bundle.attestations : {attestations:bundle.attestations,owner_legal_receipt:ownerOriginal};
+ const reviewed=reviewReceipt?.method==='reviewer_passkey' && reviewReceipt.expires>now &&
+  reviewReceipt.reviewed_at<=now && reviewReceipt.target?.core===expectedTarget.source_commits.core &&
+  reviewReceipt.target.service===expectedTarget.deployment_id &&
+  ['uno','mahjong','skygate'].every(e=>reviewReceipt.target.engines[e]?.commit===expectedTarget.source_commits[e]);
+ if(reviewed){
+  for(const gate of ['backup_uno','backup_mahjong','backup_skygate','restore_drill'])
+   result.gates[gate]={status:'PASS',method:'reviewer_passkey',verified_at:new Date(reviewReceipt.reviewed_at).toISOString()};
+  result.native_volume_restore=true;
+ }
+ let evidenceSet=ownerOriginal===undefined ? bundle.attestations : {attestations:bundle.attestations,owner_legal_receipt:ownerOriginal};
  const engineering = new Set([...accepted.values()].filter(v=>v.role==='engineering_reviewer').map(v=>v.person_id));
+ if(reviewed)engineering.add(reviewReceipt.person_ref);
+ if(reviewed)evidenceSet={evidence:evidenceSet,recovery_review:reviewReceipt};
  const evidenceHash = digest(evidenceSet);
  const integrated = checkApprovals(bundle.release_approvals, 'go_live_', evidenceHash, verifyOne);
  const providerSet = {scope:'xdplay.provider.release.v1', target:expectedTarget,
   attestations:bundle.attestations.filter(entry=>entry?.payload?.gate !== 'wallet_external_operator'),
   owner_legal_receipt:ownerOriginal ?? null};
+ if(reviewed)providerSet.recovery_review=reviewReceipt;
  const providerHash = digest(providerSet);
  const provider = checkApprovals(bundle.provider_release_approvals, 'provider_go_live_', providerHash, verifyOne);
  const providerGates = {...result.gates};

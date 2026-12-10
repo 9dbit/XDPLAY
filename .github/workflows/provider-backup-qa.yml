@@ -22,6 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Install Provider Core dependencies
+        run: npm ci --prefix provider-dashboard --ignore-scripts
+        working-directory: .
       - name: Backup, tamper and isolated restore tests
         run: node --test provider-dashboard/test/backup.test.mjs provider-dashboard/test/offsite-backup.test.mjs provider-dashboard/test/operator-http.test.mjs
       - name: Core regression tests
