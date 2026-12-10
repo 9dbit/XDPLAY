@@ -33,6 +33,16 @@ function checkApprovals(release, actionPrefix, evidenceHash, verifyOne) {
  if (people.request && people.request === people.approve) errors.push('REQUESTER_AND_APPROVER_MUST_DIFFER');
  return {errors, requester_person_id:people.request || null, approver_person_id:people.approve || null};
 }
+// Supplied by Core after verifying named staff sessions and WebAuthn ceremonies.
+function inboxApprovals(receipt, hash, now) {
+ const errors=[];
+ const recent=p=>p?.digest===hash && Number.isSafeInteger(p.at) && p.at<=now && now-p.at<86400000;
+ if(!receipt.current || !receipt.requester || !receipt.approver || receipt.requester===receipt.approver)errors.push('CURRENT_INDEPENDENT_SIGNERS_REQUIRED');
+ if(!recent(receipt.request))errors.push('request:PASSKEY_SIGNATURE_REQUIRED');
+ if(!recent(receipt.approval) || !receipt.request || receipt.approval.prior!==receipt.request.at ||
+    receipt.approval.at<receipt.request.at)errors.push('approve:PASSKEY_SIGNATURE_REQUIRED');
+ return {errors,requester_person_id:receipt.requester,approver_person_id:receipt.approver,method:'staff_passkey'};
+}
 const digest = value => createHash('sha256').update(canonicalJSON(value)).digest('hex');
 export function walletProfileDigest({id,environment,wallet_url,currency,scale,wallet_protocol_version}) {
  return digest({operator_id:id, environment, callback_url:wallet_url, currency, scale, protocol_version:wallet_protocol_version});
@@ -41,7 +51,7 @@ export function certifiedWalletProfiles(profiles, receipts) {
  const hashes = new Set(receipts.map(receipt=>receipt.operator_id + '/' + receipt.wallet_profile_sha256));
  return profiles.filter(profile=>hashes.has(profile.id + '/' + walletProfileDigest(profile))).map(profile=>profile.id);
 }
-export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,reviewReceipt,now=Date.now()}={}){
+export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,reviewReceipt,providerInboxReceipt,walletReviewReceipt,now=Date.now()}={}){
  const result={schema_version:1,ready:false,verified_at:new Date(now).toISOString(),target:expectedTarget||null,required_gates:Object.keys(GATE_REQUIREMENTS).length,gates:{},approval_errors:[],errors:[],does_not_activate_production:true};
  if(!registry||registry.schema_version!==1||!Array.isArray(registry.keys)||registry.keys.length===0){result.errors.push('NO_TRUSTED_REVIEWER_KEYS');return result;}
  if(!expectedTarget||expectedTarget.environment!=='production'||typeof expectedTarget.deployment_id!=='string'||!expectedTarget.source_commits||['core','uno','mahjong','skygate','wallet'].some(k=>!/^[a-f0-9]{40}$/.test(expectedTarget.source_commits[k]||''))){result.errors.push('INVALID_EXPECTED_TARGET');return result;}
@@ -112,10 +122,18 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarge
   attestations:bundle.attestations.filter(entry=>entry?.payload?.gate !== 'wallet_external_operator'),
   owner_legal_receipt:ownerOriginal ?? null};
  if(reviewed)providerSet.recovery_review=reviewReceipt;
+ const walletReviewed=walletReviewReceipt?.method==='wallet_reviewer_passkey' &&
+  walletReviewReceipt.target?.core===expectedTarget.source_commits.core && walletReviewReceipt.target?.wallet===expectedTarget.source_commits.wallet &&
+  walletReviewReceipt.target.service===expectedTarget.deployment_id && walletReviewReceipt.expires>now && walletReviewReceipt.at<=now;
+ if(walletReviewed){
+  providerSet.wallet_review=walletReviewReceipt;
+  engineering.add(walletReviewReceipt.reviewer_person_id);
+ }
  const providerHash = digest(providerSet);
- const provider = checkApprovals(bundle.provider_release_approvals, 'provider_go_live_', providerHash, verifyOne);
+ const provider = providerInboxReceipt ? inboxApprovals(providerInboxReceipt, providerHash, now) : checkApprovals(bundle.provider_release_approvals, 'provider_go_live_', providerHash, verifyOne);
  const providerGates = {...result.gates};
  delete providerGates.wallet_external_operator;
+ if(walletReviewed)providerGates.wallet_reference={status:'PASS',method:'wallet_reviewer_passkey',verified_at:new Date(walletReviewReceipt.at).toISOString()};
  if (!result.native_volume_restore) providerGates.restore_drill = {status:'BLOCKED',errors:['NATIVE_VOLUME_RESTORE_REQUIRED']};
  if (!ownerOriginal || result.gates.legal_signoff.method !== 'signed_hard_copy') {
   providerGates.legal_signoff = {status:'BLOCKED',errors:['OWNER_HARD_COPY_VERIFICATION_REQUIRED']};

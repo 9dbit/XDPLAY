@@ -1,3 +1,5 @@
+import {walletReceipt,walletReviewTarget,walletReviewInbox,assignWalletReview,walletOptions,walletConfirm} from './lib/wallet-reference-review.mjs';
+import {assignProviderSigners,providerInbox,providerSigningReceipt,providerOptions,confirmProvider} from './lib/provider-signing.mjs';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -24,6 +26,21 @@ if((env.PANEL_ADMIN_PASSWORD||'').length<16||(env.PANEL_AUDITOR_PASSWORD||'').le
 export const core=new Core({env});
 const staff=new StaffAuth(core);
 const releaseMaterials=releaseMaterialsReader(core);
+async function activeWalletReview(){
+ if(!core.get("SELECT 1 FROM wallet_reference_reviews WHERE decision IS NOT NULL LIMIT 1"))return {target:null,receipt:null};
+ const target=await walletReviewTarget(core);
+ return {target,receipt:walletReceipt(core,target)};
+}
+async function currentProviderEvidence(){
+ const ownerOriginal=ownerLegalStatus(core).signed_original || null, reviewReceipt=recoveryReceipt(core), providerInboxReceipt=providerSigningReceipt(core);
+ const wallet=await activeWalletReview();
+ const receipt=await releaseMaterials({fresh:true,ownerOriginal,reviewReceipt,providerInboxReceipt,walletReviewReceipt:wallet.receipt});
+ if((walletReceipt(core,wallet.target)?.id??null)!==(wallet.receipt?.id??null))fail(409,'REVIEW_CHANGED');
+ if((recoveryReceipt(core)?.review_id||null)!==(reviewReceipt?.review_id||null)||
+    (ownerLegalStatus(core).signed_original?.verification_id||null)!==(ownerOriginal?.verification_id||null)||
+    JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)))fail(409,'REVIEW_CHANGED');
+ return receipt.owner_review?.provider??null;
+}
 const processBootId=random(16);
 let qualificationState={enabled:env.CORE_QUALIFICATION_ENABLED==='true',ready:false},qualificationTimer;
 async function prepareQualification(){
@@ -49,8 +66,15 @@ function sendStaffSession(res,result){const {token,max_age,...body}=result;send(
 const server=createServer({maxHeaderSize:16384},async(req,res)=>{
  try{
   const u=new URL(req.url||'/','http://localhost'),path=u.pathname,method=req.method||'GET';
+  if((method==='GET'||method==='HEAD')&&path.startsWith('/api/catalog-art/')){
+   const asset=path.slice('/api/catalog-art/'.length);
+   if(!['uno-luck-cover.webp','mahjong-cover.jpg','skygate-cover.jpeg'].includes(asset))fail(404,'NOT_FOUND');
+   const content=await readFile(resolve(root,'catalog-art',asset));
+   res.writeHead(200,{'Content-Type':asset.endsWith('.webp')?'image/webp':'image/jpeg','Content-Length':content.length,'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+   res.end(method==='HEAD'?undefined:content);return;
+  }
   if(path==='/health/backup'&&method==='GET'){const report=backupReadiness(backupState,{env});send(res,report.ok?200:503,report);return;}
-  if(path==='/health'&&method==='GET'){core.get('SELECT 1');const last=core.get('SELECT id,status,updated_at FROM selftests ORDER BY created_at DESC LIMIT 1');send(res,200,{ok:true,status:'ok',app:'soft-tech-provider-core',version:'1.1.0',environment:core.deploymentIdentity.environment,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,production_enabled:false,qualification:qualificationState,process_boot_id:processBootId,uptime_seconds:Math.floor(process.uptime()),memory_rss_bytes:process.memoryUsage().rss,cpu_usage_microseconds:process.cpuUsage(),persistent:true,replicas_supported:1,acceptance:last||null,source_commit:env.RAILWAY_GIT_COMMIT_SHA||'local'});return;}
+  if(path==='/health'&&method==='GET'){core.get('SELECT 1');const last=core.get('SELECT id,status,updated_at FROM selftests ORDER BY created_at DESC LIMIT 1');send(res,200,{ok:true,status:'ok',app:'soft-tech-provider-core',name:'XDPLAY Provider Core',version:'1.1.0',environment:core.deploymentIdentity.environment,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,production_enabled:false,qualification:qualificationState,process_boot_id:processBootId,uptime_seconds:Math.floor(process.uptime()),memory_rss_bytes:process.memoryUsage().rss,cpu_usage_microseconds:process.cpuUsage(),persistent:true,replicas_supported:1,acceptance:last||null,source_commit:env.RAILWAY_GIT_COMMIT_SHA||'local'});return;}
   if(path.startsWith('/api/v4/agency-game/')){
    if(method!=='POST')fail(405,'METHOD_NOT_ALLOWED');const raw=await readBody(req);const key=core.authenticate({method,path:u.pathname+u.search,body:raw,headers:req.headers},true);
    const result=await core.engineAction(key,path.slice('/api/v4/agency-game/'.length),json(raw));send(res,200,result);return;
@@ -97,6 +121,21 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/staff/mfa/reset'&&method==='POST'){send(res,200,await staff.resetMfa(session,json(await readBody(req))),undefined,{'Set-Cookie':cookie('',0)});return;}
    const staffMatch=path.match(/^\/api\/staff\/(staff_[\w-]+)(?:\/(revoke|invite))?$/);
    if(staffMatch&&method==='POST'){send(res,200,staffMatch[2]==='revoke'?staff.revoke(session,staffMatch[1]):staffMatch[2]==='invite'?staff.reissueInvitation(session,staffMatch[1]):staff.update(session,staffMatch[1],json(await readBody(req))));return;}
+   if(path==='/api/wallet-reference-review' && method==='GET'){
+    requireStaff(core,session,'self:manage',{fresh:false});send(res,200,walletReviewInbox(core,session,await walletReviewTarget(core)));return;
+   }
+   if(path==='/api/wallet-reference-review' && method==='POST'){
+    requireStaff(core,session,'staff:manage');const data=json(await readBody(req));send(res,201,assignWalletReview(core,session,data,await walletReviewTarget(core)));return;
+   }
+   if(path==='/api/wallet-reference-review/options' && method==='POST'){send(res,200,await walletOptions(core,session,json(await readBody(req))));return;}
+   if(path==='/api/wallet-reference-review/confirm' && method==='POST'){send(res,200,await walletConfirm(core,session,json(await readBody(req))));return;}
+   if(path==='/api/provider-signing' && method==='GET'){
+    requireStaff(core,session,'self:manage',{fresh:false});
+    send(res,200,providerInbox(core,session,await currentProviderEvidence()));return;
+   }
+   if(path==='/api/provider-signing' && method==='POST'){send(res,201,assignProviderSigners(core,session,json(await readBody(req))));return;}
+   if(path==='/api/provider-signing/options' && method==='POST'){send(res,200,await providerOptions(core,session,json(await readBody(req)),currentProviderEvidence));return;}
+   if(path==='/api/provider-signing/confirm' && method==='POST'){send(res,200,await confirmProvider(core,session,json(await readBody(req)),currentProviderEvidence));return;}
    if(path==='/api/recovery-review' && method==='GET'){send(res,200,recoveryInbox(core,session));return;}
    if(path==='/api/recovery-review' && method==='POST'){send(res,201,assignReview(core,session,json(await readBody(req))));return;}
    if(path==='/api/recovery-review/options' && method==='POST'){send(res,200,await reviewOptions(core,session,json(await readBody(req))));return;}
@@ -106,14 +145,15 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     const mode=core.releaseMode();
     const owner_legal=ownerLegalStatus(core);
     const reviewReceipt=recoveryReceipt(core);
-    const receipt=await releaseMaterials({reviewReceipt,ownerOriginal:owner_legal.signed_original || null});
-    if((recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
+    const providerInboxReceipt=providerSigningReceipt(core),wallet=await activeWalletReview();
+    const receipt=await releaseMaterials({walletReviewReceipt:wallet.receipt,providerInboxReceipt,reviewReceipt,ownerOriginal:owner_legal.signed_original || null});
+    if((walletReceipt(core,wallet.target)?.id??null)!==(wallet.receipt?.id??null) || JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)) || (recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
     const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery || Boolean(reviewReceipt),legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
     const provider_checks={
       backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,
       engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,
       legal_approval:owner_legal.approved,signed_legal_review:Boolean(owner_legal.signed_original),
-      wallet_reference_verified:receipt.provider_wallet_reference === true
+      wallet_reference_verified:Boolean(wallet.receipt)||receipt.provider_wallet_reference === true
     };
     const {wallet_reference_verified,...legacyChecks}=provider_checks;
     const walletReceipts=receipt.operator_wallet_profiles || [];
@@ -131,8 +171,9 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     if(core.deploymentIdentity.environment!=='production')fail(409,'PRODUCTION_RELEASE_REQUIRED');
     const ownerOriginal=ownerLegalStatus(core).signed_original || null;
     const reviewReceipt=recoveryReceipt(core);
-    const receipt=await releaseMaterials({fresh:true,ownerOriginal,reviewReceipt});
-    if((recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
+    const providerInboxReceipt=providerSigningReceipt(core),wallet=await activeWalletReview();
+    const receipt=await releaseMaterials({fresh:true,walletReviewReceipt:wallet.receipt,providerInboxReceipt,ownerOriginal,reviewReceipt});
+    if((walletReceipt(core,wallet.target)?.id??null)!==(wallet.receipt?.id??null) || JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)) || (recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
     if((ownerLegalStatus(core).signed_original?.verification_id || null)!==(ownerOriginal?.verification_id || null))fail(409,'LEGAL_DECISION_CHANGED');
     const owner=requireStaff(core,session,'release:legal');
     const check={status:receipt.status,ready:receipt.complete,report:receipt.owner_review || null};
@@ -177,7 +218,7 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
   const file=path==='/'?'/index.html':path;
   if(!['/index.html','/app.js','/staff.js','/style.css','/core.css','/Minecraft.woff2','/logo.png','/xdplay-logo-locked.webp'].includes(file))fail(404,'NOT_FOUND');
   const bytes=file==='/staff.js'?staffScript:await readFile(resolve(root,'.'+file)),type=types[extname(file)]||'application/octet-stream';
-  send(res,200,method==='HEAD'?'':bytes,type,{'Cache-Control':file.endsWith('.html')?'no-store':'public, max-age=60','Content-Security-Policy':"default-src 'self'; img-src 'self' data: https://soft-tech-web-production.up.railway.app; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"});
+  send(res,200,method==='HEAD'?'':bytes,type,{'Cache-Control':file.endsWith('.html')?'no-store':'public, max-age=60','Content-Security-Policy':"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"});
  }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.code||'INTERNAL_ERROR',message:e instanceof Fault?e.message:'Request failed safely; use original request ID to retry'});else res.destroy();if(!(e instanceof Fault))console.error('provider.error',e?.message);}
 });
 server.requestTimeout=20000;server.headersTimeout=10000;

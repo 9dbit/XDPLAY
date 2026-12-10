@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {generateAuthenticationOptions,generateRegistrationOptions,verifyAuthenticationResponse,verifyRegistrationResponse} from '@simplewebauthn/server';
+import {staffPasskeyOptions,verifyStaffPasskey} from './staff-passkey.mjs';
 import {fail,sha} from './security.mjs';
 import {requireStaff} from './staff-policy.mjs';
 import {canonicalJSON} from './release-evidence.mjs';
@@ -7,7 +7,6 @@ import {canonicalJSON} from './release-evidence.mjs';
 const engines={uno:'uno-luck',mahjong:'mahjong-wild',skygate:'skygate-5000'};
 const commit=/^[a-f0-9]{40}$/, checksum=/^[a-f0-9]{64}$/;
 const hour=3600000;
-const origin='https://xd-play.com', rpID='xd-play.com';
 const fileNames=['LAPORAN.md','target-for-comparison.json','drill-scope.json',...Object.keys(engines).map(n=>n+'.json')];
 const same=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
 
@@ -110,10 +109,7 @@ function context(core,session,data){
 }
 export async function reviewOptions(core,session,data){
  const {s,key}=context(core,session,data);
- const options=data.action==='register'?await generateRegistrationOptions({rpName:'XDPLAY',rpID,
-  userID:new TextEncoder().encode(s.staff_id),userName:s.username,attestationType:'none',
-  authenticatorSelection:{residentKey:'preferred',userVerification:'required'}}):
-  await generateAuthenticationOptions({rpID,userVerification:'required',allowCredentials:[{id:key.id}]});
+ const options=await staffPasskeyOptions(s,key,data.action);
  context(core,session,data);
  core.run('DELETE FROM review_challenges WHERE expires<=?',core.clock());
  core.run('INSERT OR REPLACE INTO review_challenges VALUES(?,?,?,?,?,?)',s.id_hash,options.challenge,data.action,data.id,data.digest,core.clock()+300000);
@@ -123,16 +119,7 @@ export async function finishReview(core,session,data){
  const {s,key}=context(core,session,data);
  const ch=core.get('DELETE FROM review_challenges WHERE session=? RETURNING *',s.id_hash);
  if(!ch||ch.expires<=core.clock()||ch.purpose!==data.action||ch.review_id!==data.id||ch.digest!==data.digest)fail(409,'REVIEW_CHALLENGE_CHANGED');
- const args={response:data.response,expectedChallenge:ch.value,expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true};
- let verification;
- try{
-  if(data.action==='register')verification=await verifyRegistrationResponse(args);
-  else {
-   if(data.response?.id!==key.id)throw Error('credential');
-   verification=await verifyAuthenticationResponse({...args,credential:{id:key.id,publicKey:new Uint8Array(Buffer.from(key.public_key,'base64url')),counter:key.counter}});
-  }
- }catch{fail(403,'PASSKEY_VERIFICATION_FAILED');}
- if(!verification.verified)fail(403,'PASSKEY_VERIFICATION_FAILED');
+ const verification=await verifyStaffPasskey(key,data.action,data.response,ch.value);
  return core.transaction(()=>{
   const now=context(core,session,data);
   if(core.clock()>=ch.expires||now.key?.counter!==key?.counter)fail(409,'REVIEW_CHALLENGE_CHANGED');

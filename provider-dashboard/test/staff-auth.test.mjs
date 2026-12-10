@@ -189,10 +189,30 @@ test('only an Owner with fresh MFA can verify a signed original in company custo
  assert.equal(ownerLegalStatus(f.core).signed_original,null);
 });
 
-test('assigned reviewer passkey binds the exact recovery report and active production deployment',async t=>{
- const {assignReview,finishReview,recoveryInbox,recoveryReceipt,reviewOptions}=await import('../lib/recovery-review.mjs');
+async function testPasskey(){
  const {createHash,generateKeyPairSync,sign,randomBytes}=await import('node:crypto');
  const {isoCBOR}=await import('@simplewebauthn/server/helpers');
+ const rp=createHash('sha256').update('xd-play.com').digest(),id=randomBytes(32),pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const jwk=pair.publicKey.export({format:'jwk'}),encode=x=>Buffer.from(x).toString('base64url');
+ const cose=isoCBOR.encode(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(jwk.x,'base64url')],[-3,Buffer.from(jwk.y,'base64url')]]));
+ const client=(type,challenge)=>Buffer.from(JSON.stringify({type,challenge,origin:'https://xd-play.com'}));
+ const identity={type:'public-key',id:encode(id),rawId:encode(id),clientExtensionResults:{}};
+ const auth=Buffer.concat([rp,Buffer.from([0x45,0,0,0,0]),Buffer.alloc(16),Buffer.from([0,id.length]),id,cose]);
+ return {
+  registration(challenge){
+   return {...identity,response:{clientDataJSON:encode(client('webauthn.create',challenge)),
+    attestationObject:encode(isoCBOR.encode(new Map([['fmt','none'],['authData',auth],['attStmt',new Map()]])))}};
+  },
+  assertion(challenge,counter){
+   const bytes=client('webauthn.get',challenge),authenticator=Buffer.concat([rp,Buffer.from([5,0,0,0,counter])]);
+   return {...identity,response:{clientDataJSON:encode(bytes),authenticatorData:encode(authenticator),
+    signature:encode(sign('sha256',Buffer.concat([authenticator,createHash('sha256').update(bytes).digest()]),pair.privateKey))}};
+  }
+ };
+}
+
+test('assigned reviewer passkey binds the exact recovery report and active production deployment',async t=>{
+ const {assignReview,finishReview,recoveryInbox,recoveryReceipt,reviewOptions}=await import('../lib/recovery-review.mjs');
  const f=fixture(t,'production'),a=await owner(f),b=await member(f,a,'auditor'),other=await member(f,a,'auditor','other');
  const c=f.core,coreCommit='a'.repeat(40),engineCommit='b'.repeat(40),date=new Date(f.now()-1000).toISOString();
  c.env.RAILWAY_GIT_COMMIT_SHA=coreCommit;c.env.RAILWAY_DEPLOYMENT_ID='qa-rollout';
@@ -211,21 +231,12 @@ test('assigned reviewer passkey binds the exact recovery report and active produ
  const view=recoveryInbox(c,b.session).review,request={...record,digest:view.digest};
  assert.equal(recoveryInbox(c,other.session).review,null);
  await assert.rejects(reviewOptions(c,other.session,{...request,action:'register'}),error('ASSIGNED_REVIEWER_REQUIRED'));
- const rp=createHash('sha256').update('xd-play.com').digest(),id=randomBytes(32),pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
- const jwk=pair.publicKey.export({format:'jwk'}),encode=x=>Buffer.from(x).toString('base64url');
- const cose=isoCBOR.encode(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(jwk.x,'base64url')],[-3,Buffer.from(jwk.y,'base64url')]]));
- const client=(type,challenge)=>Buffer.from(JSON.stringify({type,challenge,origin:'https://xd-play.com'}));
- const identity={type:'public-key',id:encode(id),rawId:encode(id),clientExtensionResults:{}};
- const register={...request,action:'register'},options=await reviewOptions(c,b.session,register);
- const auth=Buffer.concat([rp,Buffer.from([0x45,0,0,0,0]),Buffer.alloc(16),Buffer.from([0,id.length]),id,cose]);
- await finishReview(c,b.session,{...register,response:{...identity,response:{clientDataJSON:encode(client('webauthn.create',options.challenge)),
-  attestationObject:encode(isoCBOR.encode(new Map([['fmt','none'],['authData',auth],['attStmt',new Map()]])))}}});
+ const device=await testPasskey(),register={...request,action:'register'},options=await reviewOptions(c,b.session,register);
+ await finishReview(c,b.session,{...register,response:device.registration(options.challenge)});
  assert.equal(recoveryInbox(c,b.session).registered,true);
- const decision=async (req,action,counter)=>{
-  const opts=await reviewOptions(c,b.session,{...req,action}),bytes=client('webauthn.get',opts.challenge);
-  const authenticator=Buffer.concat([rp,Buffer.from([5,0,0,0,counter])]);
-  return {...req,action,response:{...identity,response:{clientDataJSON:encode(bytes),authenticatorData:encode(authenticator),
-   signature:encode(sign('sha256',Buffer.concat([authenticator,createHash('sha256').update(bytes).digest()]),pair.privateKey))}}};
+ const decision=async(req,action,counter)=>{
+  const options=await reviewOptions(c,b.session,{...req,action});
+  return {...req,action,response:device.assertion(options.challenge,counter)};
  };
  const proof=await decision(request,'approve',1);
  await finishReview(c,b.session,proof);assert.equal(recoveryReceipt(c).digest,request.digest);
@@ -236,4 +247,68 @@ test('assigned reviewer passkey binds the exact recovery report and active produ
  const revised={id:next.id,digest:recoveryInbox(c,b.session).review.digest};assert.notEqual(revised.digest,request.digest);
  await finishReview(c,b.session,await decision(revised,'retest',2));
  assert.equal(recoveryInbox(c,b.session).review.status,'retest');assert.equal(recoveryReceipt(c),null);
+});
+
+test('two enrolled people request and approve one provider revision with their own passkeys',async t=>{
+ const {assignProviderSigners,confirmProvider,providerOptions,providerSigningReceipt,providerInbox}=await import('../lib/provider-signing.mjs');
+ const f=fixture(t,'production'),o=await owner(f),a=await member(f,o,'operator'),b=await member(f,o,'approver');
+ const c=f.core;c.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);c.env.RAILWAY_DEPLOYMENT_ID='candidate-rollout';
+ const assignment={requester:a.id,approver:b.id,previous:null};
+ assert.throws(()=>assignProviderSigners(c,a.session,assignment),error('STAFF_PERMISSION_DENIED'));
+ assert.throws(()=>assignProviderSigners(c,o.session,{...assignment,approver:a.id}),error('INDEPENDENT_RELEASE_SIGNERS_REQUIRED'));
+ const {id}=assignProviderSigners(c,o.session,assignment);
+ const digest='b'.repeat(64),evidence={pending:['wallet_reference'],evidence_set_sha256:digest};
+ const read=async()=>evidence;
+ const make=async(user,action)=>providerOptions(c,user.session,{action,digest,id},read);
+ const finish=async(user,action,response)=>confirmProvider(c,user.session,{action,digest,id,response},read);
+ const devices=[];
+ for(const u of [a,b]){
+  const device=await testPasskey(),opts=await make(u,'register');
+  await finish(u,'register',device.registration(opts.challenge));devices.push(device);
+ }
+ await assert.rejects(make(a,'request'),error('CURRENT_RELEASE_EVIDENCE_REQUIRED'));
+ evidence.pending=[];
+ await assert.rejects(make(b,'approve'),error('CURRENT_RELEASE_EVIDENCE_REQUIRED'));
+ await assert.rejects(make(a,'approve'),error('ASSIGNED_SIGNER_REQUIRED'));
+ const challenge=(await make(a,'request')).challenge;
+ const assertion=devices[0].assertion(challenge,1);
+ await finish(a,'request',assertion);
+ await assert.rejects(finish(a,'request',assertion),error('REVIEW_CHALLENGE_CHANGED'));
+ const stale=(await make(b,'approve')).challenge;evidence.evidence_set_sha256='f'.repeat(64);
+ await assert.rejects(finish(b,'approve',devices[1].assertion(stale,1)),error('CURRENT_RELEASE_EVIDENCE_REQUIRED'));
+ evidence.evidence_set_sha256=digest;
+ await finish(b,'approve',devices[1].assertion((await make(b,'approve')).challenge,2));
+ const receipt=providerSigningReceipt(c);assert.equal(receipt.approval.digest,digest);
+ assert.equal(receipt.approval.prior,receipt.request.at);assert.notEqual(receipt.requester,receipt.approver);
+ c.env.RAILWAY_DEPLOYMENT_ID='another-rollout';assert.equal(providerSigningReceipt(c).current,false);
+ c.env.RAILWAY_DEPLOYMENT_ID='candidate-rollout';c.run('UPDATE staff_users SET auth_version=auth_version+1 WHERE id=?',b.id);
+ assert.equal(providerInbox(c,a.session,evidence).review.current,false);
+});
+
+test('wallet reference review requires all 17 deployed checks, a restart and matched ledger on the active wallet source',async t=>{
+ const {assignWalletReview,inspectWalletReview,walletReceipt,walletReviewInbox}=await import('../lib/wallet-reference-review.mjs');
+ const f=fixture(t,'production'),o=await owner(f),reviewer=await member(f,o,'auditor'),c=f.core;
+ const target={service:'production-core',core:'a'.repeat(40),rollout:'active',wallet:'b'.repeat(40),qa_runner:'qa-runner',qa_wallet:'qa-wallet',qa_core:'qa-core'};
+ const date=new Date(f.now()-1000).toISOString();
+ const report={schema_version:1,classification:'internal_reference_wallet_conformance',external_operator_certified:false,status:'PASS',
+  started_at:date,finished_at:date,run_id:'test-wallet-conformance',environment:'preproduction',
+  runner:{source_commit:'c'.repeat(40),deployment_id:'qa-runner',step_id:'wallet-conformance',location:'dedicated_preproduction_service',
+   wallet:{source_commit:target.wallet,deployment_id:target.qa_wallet,environment:'preproduction',process_boot_id:'before'},
+   core:{source_commit:'d'.repeat(40),deployment_id:target.qa_core,environment:'preproduction'}},
+  restart:{source_commit:target.wallet,deployment_id:target.qa_wallet,requested_at:date,observed_at:date,process_boot_id_before:'before',process_boot_id_after:'after'},
+  ledger:{status:'matched',transactions:13,ledger_entries:12,accounts:1,errors:0},
+  cases:['seed_is_authenticated_and_idempotent','balance','debit_credit_exactly_once','insufficient_funds_persistently_rejected',
+   'refund_exactly_once','idempotency_conflict_and_double_close_rejected','invalid_signature_replay_stale_environment_audience',
+   'cross_operator_and_currency_mismatch','before_disconnect_recovery','after_disconnect_recovery','before_timeout_recovery','after_timeout_recovery',
+   'pending_then_status_then_retry','network_partition_then_recovery','operator_rejection_is_durable',
+   'process_restart_preserves_committed_receipts_and_replay','authoritative_ledger_reconciliation'].map(name=>({name,status:'PASS'}))};
+ const invalid=error('DEPLOYED_WALLET_CONFORMANCE_REPORT_REQUIRED');
+ assert.throws(()=>inspectWalletReview(report,{...target,wallet:'e'.repeat(40)},f.now()),invalid);
+ for(const changed of [{cases:report.cases.slice(1)},{restart:{...report.restart,process_boot_id_after:'before'}},
+  {ledger:{...report.ledger,errors:1}},{status:'FAIL'},{finished_at:'2000-01-01T00:00:00Z'}])
+  assert.throws(()=>inspectWalletReview({...report,...changed},target,f.now()),invalid);
+ const {id}=assignWalletReview(c,o.session,{reviewer:reviewer.id,previous:null,report},target);
+ assert.equal(walletReceipt(c,target),null);
+ assert.equal(walletReviewInbox(c,reviewer.session,target).review.id,id);
+ assert.throws(()=>assignWalletReview(c,o.session,{reviewer:reviewer.id,previous:null,report},target),error('REVIEW_CHANGED'));
 });

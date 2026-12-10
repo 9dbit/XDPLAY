@@ -24,11 +24,11 @@ export function spec(){
 function pagination(){return [{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:200,default:100}},{name:'offset',in:'query',schema:{type:'integer',minimum:0,default:0}}];}
 export const signingExample=String.raw`import { createHash, createHmac, randomBytes } from 'node:crypto';
 // These values are issued for this exact environment. Keep them server-side.
-const environment=process.env.SOFTTECH_ENVIRONMENT; // sandbox or preproduction
-const audience=process.env.SOFTTECH_CORE_DEPLOYMENT_ID;
-const keyId=process.env.SOFTTECH_KEY_ID;
-const secret=process.env.SOFTTECH_SECRET;
-const origin=new URL(process.env.SOFTTECH_ORIGIN).origin;
+const environment=(process.env.XDPLAY_ENVIRONMENT || process.env.SOFTTECH_ENVIRONMENT); // sandbox or preproduction
+const audience=(process.env.XDPLAY_CORE_DEPLOYMENT_ID || process.env.SOFTTECH_CORE_DEPLOYMENT_ID);
+const keyId=(process.env.XDPLAY_KEY_ID || process.env.SOFTTECH_KEY_ID);
+const secret=(process.env.XDPLAY_SECRET || process.env.SOFTTECH_SECRET);
+const origin=new URL((process.env.XDPLAY_ORIGIN || process.env.SOFTTECH_ORIGIN)).origin;
 if(!environment||!audience||!keyId||!secret) throw new Error('Missing issued credential configuration');
 const body=JSON.stringify({game_id:'uno-luck',player_ref:'player-123',currency:'VCOIN'});
 const path='/v1/game-launches'; // Include the exact query string when present.
