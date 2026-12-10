@@ -25,7 +25,7 @@ try {
   }
   const bundle = readJSON(join(evidenceRoot, 'bundle.json'));
   const report = verifyEvidenceBundle(bundle, {
-    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target
+    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, ownerOriginal: workerData.ownerOriginal
   });
   const passed = key => report.gates[key]?.status === 'PASS';
   parentPort.postMessage({
@@ -35,9 +35,9 @@ try {
     legal: passed('legal_signoff'), verified_at: report.verified_at, complete: report.ready,
     owner_review: {
       target, bundle_sha256: createHash('sha256').update(canonicalJSON(bundle)).digest('hex'),
-      verified_at: report.verified_at, required: report.required_gates,
+      verified_at: report.verified_at, required: report.required_gates, evidence_set_sha256: report.evidence_set_sha256,
       gates: Object.entries(report.gates).map(([name, gate]) => ({
-        name, status: gate.status, key_id: gate.key_id, materials: gate.materials,
+        name, status: gate.status, key_id: gate.key_id, method: gate.method, materials: gate.materials,
         reasons: (gate.errors || []).map(safeReason)
       })),
       errors: [...report.errors, ...report.approval_errors].map(safeReason)

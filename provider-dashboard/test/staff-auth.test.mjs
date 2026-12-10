@@ -158,3 +158,33 @@ test('Owner legal decisions require fresh MFA and bind a review reference to the
  assert.throws(()=>recordOwnerLegal(f.core,a.session,input),error('MFA_STEP_UP_REQUIRED'));
  assert.equal(f.core.all("SELECT id FROM audit WHERE event='release.owner_legal_decision'").length,2);
 });
+
+test('only an Owner with fresh MFA can verify a signed original in company custody',async t=>{
+ const f=fixture(t,'production'),a=await owner(f),reviewer=await member(f,a,'approver');
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ const first=ownerLegalStatus(f.core);
+ const verify={decision:'verify_original',reference:'ARCHIVE-001',target:first.target,previous_decision:null,original_inspected:true};
+ assert.throws(()=>recordOwnerLegal(f.core,reviewer.session,verify),error('STAFF_PERMISSION_DENIED'));
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,{...verify,original_inspected:false}),error('SIGNED_ORIGINAL_CONFIRMATION_REQUIRED'));
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,verify),error('OWNER_APPROVAL_REQUIRED'));
+ const approved=recordOwnerLegal(f.core,a.session,{...verify,decision:'approve'});
+ assert.equal(approved.signed_original,null);
+ const existing={...verify,previous_decision:approved.decision_id};
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,{...existing,reference:'WRONG-001'}),error('LEGAL_REFERENCE_MISMATCH'));
+ const checked=recordOwnerLegal(f.core,a.session,existing);
+ assert.equal(checked.signed_original.reference,verify.reference);
+ assert.equal(recordOwnerLegal(f.core,a.session,existing).signed_original.verification_id,checked.signed_original.verification_id);
+ const withdraw=recordOwnerLegal(f.core,a.session,{...existing,decision:'withdraw'});
+ assert.equal(withdraw.signed_original,null);
+ const reapproved=recordOwnerLegal(f.core,a.session,{...verify,previous_decision:withdraw.decision_id,approve_release:true});
+ assert.notEqual(reapproved.signed_original.decision_id,checked.signed_original.decision_id);
+ f.restart();
+ assert.equal(ownerLegalStatus(f.core).signed_original.verification_id,reapproved.signed_original.verification_id);
+ f.env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
+ assert.equal(ownerLegalStatus(f.core).signed_original,null);
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ f.tick(11*60000);
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,existing),error('MFA_STEP_UP_REQUIRED'));
+ f.tick(720*3600000);
+ assert.equal(ownerLegalStatus(f.core).signed_original,null);
+});

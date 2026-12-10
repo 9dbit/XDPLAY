@@ -45,9 +45,12 @@ async function refreshRelease(){
   const legal=d.owner_legal;
   c.insertAdjacentHTML('beforeend','<h3>Owner legal approval</h3><p>'+esc(legal.approved?'Approved':'Awaiting approval')+
     (legal.recorded_by?' · '+esc(legal.recorded_by)+' · '+esc(legal.reference)+' · '+esc(time(legal.recorded_at)):'')+'</p>'+
-    '<p>Signed legal review: '+esc(d.evidence.legal?'verified':'pending')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
+    '<p>'+esc(legal.signed_original?'Signed hard copy verified by '+legal.signed_original.verified_by+' · '+time(legal.signed_original.verified_at):'Signed hard copy awaiting Owner verification')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
   if(canStaff('release:legal')){
-   c.insertAdjacentHTML('beforeend',btn('VERIFY RELEASE SIGNATURES','data-verify-signatures'));
+   if(!legal.signed_original)c.insertAdjacentHTML('beforeend',btn('VERIFY SIGNED HARD COPY',
+    'data-hard-copy data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+
+    '" data-approved="'+String(legal.approved)+'" data-reference="'+esc(legal.approved?legal.reference:'')+'"',true));
+   c.insertAdjacentHTML('beforeend',btn('CHECK TECHNICAL EVIDENCE','data-verify-signatures'));
    const action=legal.approved?'withdraw':'approve';
    c.insertAdjacentHTML('beforeend',btn(legal.approved?'WITHDRAW OWNER APPROVAL':'REVIEW LEGAL APPROVAL',
     'data-owner-legal="'+action+'" data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+'"'));
@@ -73,18 +76,43 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(b.dataset.page){page(b.dataset.page);return;}if(b.dataset.download){const file={html:'developer.html',json:'openapi.json',client:'client.mjs'}[b.dataset.download];location.href='/api/download/'+file;return;}
   if(b.hasAttribute('data-request-release')){const operators=state.data.operators.filter(o=>!o.internal&&o.status==='enabled');if(!operators.length)throw Error('Create an external operator first');const op=prompt('Operator ID:\\n'+operators.map(o=>o.id+' ('+o.name+')').join('\\n'),operators[0].id);if(!op)return;const o=operators.find(x=>x.id===op);if(!o)throw Error('Unknown operator');const game=prompt('Game ID:\\n'+o.games.join('\\n'),o.games[0]);if(!game)return;if(!o.games.includes(game))throw Error('Game not assigned');await post('/api/release-requests',{operator_id:op,game_id:game,mode:'preproduction'});await refreshRelease();notice('Release request submitted');return;}
   if(b.dataset.advanceRelease){if(!confirm(b.dataset.releaseAction.toUpperCase()+' this release request?'))return;await post('/api/release-requests/'+b.dataset.advanceRelease+'/'+b.dataset.releaseAction,{});await load();await refreshRelease();notice('Release request updated');return;}
+  if(b.hasAttribute('data-hard-copy')){
+    const approved=b.dataset.approved==='true';
+    modal('<h2>Verify signed hard copy</h2><p>Keep the original in the company archive.</p>'+
+      '<p>Production Core revision <code>'+esc(b.dataset.target)+'</code></p>'+
+      '<form id="hard-copy-form"><label>Archive record ID<input name="reference" required maxlength="128" value="'+
+      esc(b.dataset.reference)+'" '+(approved?'readonly':'')+'></label>'+
+      '<label><input type="checkbox" name="inspected" required> I inspected the physical original and verified the signature.</label>'+
+      (approved?'':'<label><input type="checkbox" name="approve" required> I approve the legal review for this XDPLAY release as Owner.</label>')+
+      '<button type="submit" class="btn-primary">RECORD OWNER VERIFICATION</button></form>');
+    const form=$('hard-copy-form');
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const submit=form.querySelector('[type=submit]');
+      if(submit.disabled)return;
+      submit.disabled=true;
+      try{
+        await post('/api/release-control',{action:'owner_legal',decision:'verify_original',target:b.dataset.target,
+          previous_decision:b.dataset.previous||null,reference:form.elements.reference.value,
+          original_inspected:form.elements.inspected.checked,approve_release:form.elements.approve?.checked===true});
+        $('core-dialog').close();await refreshRelease();notice('Owner verification recorded');
+      }catch(error){submit.disabled=false;notice(error.message);}
+    });
+    return;
+  }
   if(b.hasAttribute('data-verify-signatures')){
     b.disabled=true;
     try{
       const result=await post('/api/release-control/verify-signatures');
       const report=result.report;
       const missing=result.status==='not_configured'?'Configure the trusted reviewer registry, release target and signed evidence bundle in Core.':'Core could not verify the files against the deployed release.';
-      const summary=report?'<p>'+esc(report.gates.filter(g=>g.status==='PASS').length)+' of '+esc(report.required)+' signed checks passed.</p>'+
+      const summary=report?'<p>'+esc(report.gates.filter(g=>g.status==='PASS').length)+' of '+esc(report.required)+' evidence checks passed.</p>'+
         '<p>Core revision <code>'+esc(report.target.source_commits.core)+'</code></p><p>Evidence bundle SHA-256 <code>'+esc(report.bundle_sha256)+'</code></p>'+
+        (report.evidence_set_sha256?'<p>Release approval SHA-256 <code>'+esc(report.evidence_set_sha256)+'</code></p>':'')+
         (report.errors.length?'<p>'+esc(report.errors.join(', '))+'</p>':'')+
-        table(['Evidence','Signature check','Key or reason'],report.gates.map(g=>'<tr><td>'+esc(g.name.replaceAll('_',' '))+'</td><td>'+tag(g.status==='PASS'?'passed':'pending')+'</td><td>'+esc(g.key_id || g.reasons.join(', '))+'</td></tr>')):
+        table(['Evidence','Signature check','Key or reason'],report.gates.map(g=>'<tr><td>'+esc(g.name.replaceAll('_',' '))+'</td><td>'+tag(g.status==='PASS'?'passed':'pending')+'</td><td>'+esc(g.method==='signed_hard_copy'?'Owner verified the physical original':g.key_id || g.reasons.join(', '))+'</td></tr>')):
         '<p>'+esc(missing)+'</p>';
-      modal('<h2>Release signature verification</h2>'+summary);
+      modal('<h2>Release evidence verification</h2>'+summary);
     }finally{b.disabled=false;}
     return;
   }

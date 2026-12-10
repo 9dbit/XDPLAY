@@ -16,7 +16,7 @@ export const attestationBytes=payload=>Buffer.from('softtech.release.attestation
 function date(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(s)?Date.parse(s):NaN;}
 function same(a,b){return canonicalJSON(a)===canonicalJSON(b);}
 function material(file,root){if(typeof file.path!=='string'||path.isAbsolute(file.path)||file.path.split(/[\\/]/).some(p=>p==='..'||p==='')||!/^[a-f0-9]{64}$/.test(file.sha256||'')||!Number.isSafeInteger(file.size_bytes)||file.size_bytes<1||file.size_bytes>50*1024*1024)throw Error('INVALID_MATERIAL');const actual=realpathSync(path.resolve(root,file.path));if(!actual.startsWith(root+path.sep))throw Error('MATERIAL_OUTSIDE_ROOT');const stat=statSync(actual);if(!stat.isFile()||stat.size!==file.size_bytes)throw Error('MATERIAL_SIZE_MISMATCH');const data=readFileSync(actual);if(createHash('sha256').update(data).digest('hex')!==file.sha256)throw Error('MATERIAL_DIGEST_MISMATCH');return actual;}
-export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,now=Date.now()}={}){
+export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,now=Date.now()}={}){
  const result={schema_version:1,ready:false,verified_at:new Date(now).toISOString(),target:expectedTarget||null,required_gates:Object.keys(GATE_REQUIREMENTS).length,gates:{},approval_errors:[],errors:[],does_not_activate_production:true};
  if(!registry||registry.schema_version!==1||!Array.isArray(registry.keys)||registry.keys.length===0){result.errors.push('NO_TRUSTED_REVIEWER_KEYS');return result;}
  if(!expectedTarget||expectedTarget.environment!=='production'||typeof expectedTarget.deployment_id!=='string'||!expectedTarget.source_commits||['core','uno','mahjong','skygate','wallet'].some(k=>!/^[a-f0-9]{40}$/.test(expectedTarget.source_commits[k]||''))){result.errors.push('INVALID_EXPECTED_TARGET');return result;}
@@ -36,6 +36,17 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarge
   return {person_id:key.person_id,key_id:key.key_id,role:required.role,identity_type:key.identity_type,independent:key.independent===true,files,payload:p};
  };
  for(const [gate,required]of Object.entries(GATE_REQUIREMENTS)){
+  if(gate==='legal_signoff' && ownerOriginal!==undefined){
+   const current=ownerOriginal && ownerOriginal.method==='signed_hard_copy' &&
+    ownerOriginal.target===expectedTarget.deployment_id+'/'+expectedTarget.source_commits.core &&
+    Number.isSafeInteger(ownerOriginal.verified_at) && ownerOriginal.verified_at<=now &&
+    now-ownerOriginal.verified_at<required.max_age_hours*3600000 &&
+    typeof ownerOriginal.verification_id==='string' && ownerOriginal.verification_id.length>0 &&
+    typeof ownerOriginal.decision_id==='string' && ownerOriginal.decision_id.length>0;
+   result.gates[gate]=current?{status:'PASS',verified_at:new Date(ownerOriginal.verified_at).toISOString(),method:'signed_hard_copy'}:
+    {status:'BLOCKED',errors:['OWNER_HARD_COPY_VERIFICATION_REQUIRED']};
+   continue;
+  }
   const entries=bundle.attestations.filter(x=>x.payload?.gate===gate);const failures=[];
   for(const entry of entries){try{const verified=verifyOne(entry,required);
    if(gate==='wallet_external_operator'&&(verified.payload.classification!=='external_operator_conformance'||!verified.payload.external_operator_id||String(verified.payload.external_operator_id).startsWith('op_qualification_')))throw Error('REAL_EXTERNAL_OPERATOR_REQUIRED');
@@ -49,7 +60,12 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarge
  result.external_operator_id=walletProof?.external_operator_id || null;
  result.native_volume_restore=recoveryProof?.classification==='native_volume_restore' &&
   ['uno','mahjong','skygate'].every(engine=>recoveryProof.recovered_engine_commits?.[engine]===expectedTarget.source_commits[engine]);
- const evidenceSetHash=createHash('sha256').update(canonicalJSON(bundle.attestations)).digest('hex');const release=bundle.release_approvals||{},people={},approvalPayloads={};for(const [action,role]of [['request','release_requester'],['approve','release_approver']]){try{const proof=verifyOne(release[action],{role,human:true,max_age_hours:24});if(proof.payload.gate!=='go_live_'+action)throw Error('APPROVAL_ACTION_MISMATCH');if(proof.payload.evidence_set_sha256!==evidenceSetHash||typeof proof.payload.release_id!=='string'||proof.payload.release_id.length<8)throw Error('APPROVAL_EVIDENCE_SET_MISMATCH');people[action]=proof.person_id;approvalPayloads[action]=proof.payload;}catch(e){result.approval_errors.push(action+':'+String(e.message).slice(0,120));}}
+ // The final release signatures cover the exact audit receipt for a physical original.
+ // Only the server supplies ownerOriginal, from its live staff and audit records.
+ const evidenceSet=ownerOriginal===undefined ? bundle.attestations : {attestations:bundle.attestations,owner_legal_receipt:ownerOriginal};
+ const evidenceSetHash=createHash('sha256').update(canonicalJSON(evidenceSet)).digest('hex');
+ result.evidence_set_sha256=evidenceSetHash;
+const release=bundle.release_approvals||{},people={},approvalPayloads={};for(const [action,role]of [['request','release_requester'],['approve','release_approver']]){try{const proof=verifyOne(release[action],{role,human:true,max_age_hours:24});if(proof.payload.gate!=='go_live_'+action)throw Error('APPROVAL_ACTION_MISMATCH');if(proof.payload.evidence_set_sha256!==evidenceSetHash||typeof proof.payload.release_id!=='string'||proof.payload.release_id.length<8)throw Error('APPROVAL_EVIDENCE_SET_MISMATCH');people[action]=proof.person_id;approvalPayloads[action]=proof.payload;}catch(e){result.approval_errors.push(action+':'+String(e.message).slice(0,120));}}
  if(approvalPayloads.request&&approvalPayloads.approve&&(approvalPayloads.request.release_id!==approvalPayloads.approve.release_id||approvalPayloads.approve.requester_person_id!==people.request))result.approval_errors.push('RELEASE_REQUEST_BINDING_MISMATCH');
  if(people.request&&people.approve&&people.request===people.approve)result.approval_errors.push('REQUESTER_AND_APPROVER_MUST_DIFFER');
  const engineering=new Set([...accepted.values()].filter(v=>v.role==='engineering_reviewer').map(v=>v.person_id));for(const [gate,v]of accepted)if(GATE_REQUIREMENTS[gate].independent&&(engineering.has(v.person_id)||v.person_id===people.request))result.gates[gate]={status:'BLOCKED',errors:['INDEPENDENT_REVIEWER_IS_IMPLEMENTER_OR_REQUESTER']};

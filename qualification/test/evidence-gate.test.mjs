@@ -54,3 +54,25 @@ test('console checks external operator and signed native restore scope against t
  env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
  assert.equal((await read()).recovery,false);
 });
+
+test('production legal gate takes the Owner audit receipt and final approvals bind its exact version',t=>{
+ const f=fixture();t.after(f.cleanup);
+ const original={method:'signed_hard_copy',target:f.target.deployment_id+'/'+f.target.source_commits.core,
+  decision_id:'decision-one',verification_id:'verification-one',verified_at:f.now-2000,reference:'ARCHIVE-001',verified_by:'owner'};
+ const check=ownerOriginal=>verifyEvidenceBundle(f.bundle,{registry:f.registry,evidenceRoot:f.root,expectedTarget:f.target,now:f.now,ownerOriginal});
+ assert.equal(check(null).gates.legal_signoff.status,'BLOCKED');
+ f.bundle.attestations=f.bundle.attestations.filter(entry=>entry.payload.gate!=='legal_signoff');
+ f.bundle.ownerOriginal=original;
+ assert.equal(check(null).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check(original).gates.legal_signoff.method,'signed_hard_copy');
+ assert.equal(check(original).ready,false);
+ const digest=check(original).evidence_set_sha256;
+ for(const [action,role] of [['request','release_requester'],['approve','release_approver']]){
+  f.bundle.release_approvals[action]=f.signed(role,{...f.bundle.release_approvals[action].payload,evidence_set_sha256:digest});
+ }
+ assert.equal(check(original).ready,true);
+ assert.equal(check({...original,verification_id:'verification-two'}).ready,false);
+ assert.equal(check({...original,target:'wrong-release'}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check({...original,verified_at:f.now-721*3600000}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check(null).ready,false);
+});
