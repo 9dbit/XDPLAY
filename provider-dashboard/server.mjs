@@ -6,6 +6,7 @@ import {startOffsiteBackup} from './lib/offsite-backup.mjs';
 import {backupReadiness} from './lib/backup-readiness.mjs';
 import {Fault,fail,random,sha,equal,json} from './lib/security.mjs';
 import {spec,developerHTML,signingExample} from './lib/docs.mjs';
+import {certifiedWalletProfiles} from './lib/release-evidence.mjs';
 import {releaseMaterialsReader} from './lib/release-materials.mjs';
 import {ownerLegalStatus, recordOwnerLegal} from './lib/owner-legal.mjs';
 import {StaffAuth} from './lib/staff-auth.mjs';
@@ -101,7 +102,22 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     const owner_legal=ownerLegalStatus(core);
     const receipt=await releaseMaterials({ownerOriginal:owner_legal.signed_original || null});
     const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery,legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
-    send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,checks:{backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,external_wallet_certified:evidence.wallet,engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,legal_approval:owner_legal.approved,signed_legal_review:Boolean(owner_legal.signed_original)},message:'Production activation is locked until all independent release gates pass.'});return;
+    const provider_checks={
+      backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,
+      engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,
+      legal_approval:owner_legal.approved,signed_legal_review:Boolean(owner_legal.signed_original),
+      wallet_reference_verified:receipt.provider_wallet_reference === true
+    };
+    const {wallet_reference_verified,...legacyChecks}=provider_checks;
+    const walletReceipts=receipt.operator_wallet_profiles || [];
+    const certifiedOperators=walletReceipts.length ? certifiedWalletProfiles(core.all(
+      `SELECT o.id,o.environment,o.wallet_url,o.currency,o.scale,COALESCE(p.version,1) AS wallet_protocol_version
+       FROM operators o LEFT JOIN operator_wallet_protocol p ON p.operator_id=o.id
+       WHERE o.internal=0 AND o.environment=? AND o.wallet_mode='seamless'`,core.deploymentIdentity.environment),walletReceipts) : [];
+    send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,
+      checks:{...legacyChecks,external_wallet_certified:evidence.wallet},
+      provider_checks,provider_release_ready:receipt.provider_ready === true,
+      certified_operator_ids:certifiedOperators,message:'Production requires independent release approval.'});return;
    }
    if(path==='/api/release-control/verify-signatures'&&method==='POST'){
     requireStaff(core,session,'release:legal');

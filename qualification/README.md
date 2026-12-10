@@ -208,3 +208,7 @@ Authorization: Bearer <RUNNER_READ_TOKEN>
 ```
 
 For wallet/network plans, `/health.waiting_restart` names the exact isolated service and deployment ID to restart. The platform operator performs that Railway restart. There is no acknowledgement API that could manufacture success. The runner must observe a new process boot ID, the same database identity and the same source SHA, then verify retained receipts or native sessions. It records total operator-wait time separately from the observed unavailable-to-ready interval when one is visible. A5-minute bound prevents indefinite waiting. Independent approval, real external operator certification and production activation remain outside this runner.
+
+### Register a technical reviewer key
+
+The reviewer runs the command on their own Mac or Linux device (or inside WSL). From the repository root, run `node qualification/create-reviewer-key.mjs USERNAME`. The command creates a protected directory in the reviewer's home and displays the path of `public-enrollment.json` and its SHA-256 fingerprint. Send that public file to the XDPLAY Owner. Confirm the fingerprint directly with the reviewer using a known contact channel. The Owner or registry administrator verifies the identity and provisions the authorized role and key lifetime in the independently managed registry. The reviewer retains `reviewer-private.pem` on their device for the existing signing command.

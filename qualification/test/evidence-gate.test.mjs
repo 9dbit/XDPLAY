@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,rmSync,symlinkSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
-import {GATE_REQUIREMENTS,attestationBytes,canonicalJSON,verifyEvidenceBundle} from '../evidence-gate.mjs';
+import {walletProfileDigest,certifiedWalletProfiles,GATE_REQUIREMENTS,attestationBytes,canonicalJSON,verifyEvidenceBundle} from '../evidence-gate.mjs';
 function fixture(){const root=mkdtempSync(path.join(os.tmpdir(),'signed-gates-')),now=Date.now(),verified_at=new Date(now-1000).toISOString(),expires_at=new Date(now+3600000).toISOString(),target={environment:'production',deployment_id:'production-deployment-test',source_commits:Object.fromEntries(['core','uno','mahjong','skygate','wallet'].map(k=>[k,'a'.repeat(40)]))},data='TEST FIXTURE ONLY — this is not release evidence\n',material={path:'fixture.txt',sha256:createHash('sha256').update(data).digest('hex'),size_bytes:Buffer.byteLength(data)};writeFileSync(path.join(root,material.path),data);
  const pairs=new Map(),keys=[];const add=(role,person,independent=false)=>{const {publicKey,privateKey}=generateKeyPairSync('ed25519'),key_id='key-'+role;keys.push({key_id,person_id:person,roles:[role],identity_type:'human',independent,verified_at,expires_at,public_key_pem:publicKey.export({format:'pem',type:'spki'})});pairs.set(key_id,privateKey);return key_id;};
  for(const [role,person,independent]of [['engineering_reviewer','engineer',false],['security_reviewer','security-reviewer',true],['operator_certifier','external-operator-reviewer',true],['math_reviewer','math-reviewer',true],['legal_approver','legal-reviewer',true],['release_requester','request-person',false],['release_approver','approval-person',false]])add(role,person,independent);
@@ -75,4 +75,64 @@ test('production legal gate takes the Owner audit receipt and final approvals bi
  assert.equal(check({...original,target:'wrong-release'}).gates.legal_signoff.status,'BLOCKED');
  assert.equal(check({...original,verified_at:f.now-721*3600000}).gates.legal_signoff.status,'BLOCKED');
  assert.equal(check(null).ready,false);
+});
+
+test('provider release signatures bind the Owner receipt and native restores independently of operator wallets', t=>{
+ const f=fixture(); t.after(f.cleanup);
+ const original={method:'signed_hard_copy',target:f.target.deployment_id+'/'+f.target.source_commits.core,
+  decision_id:'owner-decision',verification_id:'owner-verification',verified_at:f.now-1000};
+ const check=(ownerOriginal=original)=>verifyEvidenceBundle(f.bundle,{
+  registry:f.registry,evidenceRoot:f.root,expectedTarget:f.target,now:f.now,ownerOriginal
+ });
+ const restore=f.bundle.attestations.findIndex(entry=>entry.payload.gate==='restore_drill');
+ const failed=check().provider_release;
+ assert.equal(failed.gates.restore_drill.status,'BLOCKED');
+ f.bundle.attestations[restore]=f.signed('engineering_reviewer',{...f.bundle.attestations[restore].payload,
+  classification:'native_volume_restore',recovered_engine_commits:f.target.source_commits});
+ const wallet=f.bundle.attestations.find(entry=>entry.payload.gate==='wallet_external_operator');
+ f.bundle.attestations=f.bundle.attestations.filter(entry=>entry!==wallet);
+ const hash=check().provider_release.evidence_set_sha256;
+ f.bundle.provider_release_approvals=f.bundle.release_approvals;
+ assert.equal(check().provider_release.ready,false);
+ f.bundle.provider_release_approvals=Object.fromEntries(
+  [['request','release_requester'],['approve','release_approver']].map(([action,role])=>
+   [action,f.signed(role,{...f.bundle.release_approvals[action].payload,gate:'provider_go_live_'+action,evidence_set_sha256:hash})]));
+ assert.equal(check().provider_release.ready,true);
+ assert.equal(check().ready,false);
+ assert.deepEqual(check().operator_wallet_ids,[]);
+ f.bundle.attestations.unshift(wallet);
+ assert.equal(check().provider_release.ready,true);
+ assert.equal(check(null).provider_release.ready,false);
+ assert.equal(check({...original,verification_id:'new-receipt'}).provider_release.ready,false);
+ f.bundle.attestations=f.bundle.attestations.filter(entry=>entry.payload.gate!=='wallet_reference');
+ assert.equal(check().provider_release.gates.wallet_reference.status,'BLOCKED');
+ assert.equal(check().provider_release.ready,false);
+});
+
+test('wallet conformance belongs only to each independently certified operator', t=>{
+ const f=fixture(); t.after(f.cleanup);
+ const base=f.bundle.attestations.find(entry=>entry.payload.gate==='wallet_external_operator').payload;
+ const receipt=(id,changes={})=>f.signed('operator_certifier',{...base,external_operator_id:id,...changes});
+ f.bundle.attestations.push(receipt('second-operator',{expires_at:new Date(f.now-100).toISOString()}),
+  receipt('second-operator'),receipt('second-operator'),receipt('third-operator',{classification:'internal_reference_wallet_conformance'}),
+  receipt('st-internal'),receipt('op_qualification_private'));
+ assert.deepEqual(verify(f).operator_wallet_ids,['external-company-wallet','second-operator']);
+ const certifier=f.registry.keys.find(key=>key.roles.includes('operator_certifier'));
+ certifier.person_id='engineer';
+ assert.deepEqual(verify(f).operator_wallet_ids,[]);
+ certifier.revoked=true;
+ assert.deepEqual(verify(f).operator_wallet_ids,[]);
+});
+
+test('operator panel verifies the registered wallet callback, currency and protocol',t=>{
+ const f=fixture(); t.after(f.cleanup);
+ const profile={id:'op_tenant',environment:'production',wallet_url:'https://wallet.example/callback',currency:'COIN',scale:2,wallet_protocol_version:2};
+ const payload=f.bundle.attestations.find(entry=>entry.payload.gate==='wallet_external_operator').payload;
+ f.bundle.attestations.push(f.signed('operator_certifier',{...payload,external_operator_id:profile.id,wallet_profile_sha256:walletProfileDigest(profile)}));
+ const receipts=verify(f).operator_wallet_profiles;
+ assert.deepEqual(certifiedWalletProfiles([profile],receipts),[profile.id]);
+ for (const change of [{id:'op_other'},{environment:'sandbox'},{wallet_url:'https://wallet.example/test'},
+  {currency:'OTHER'},{scale:0},{wallet_protocol_version:1}]) {
+  assert.deepEqual(certifiedWalletProfiles([{...profile,...change}],receipts),[]);
+ }
 });
