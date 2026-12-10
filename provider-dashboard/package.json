@@ -10,5 +10,8 @@
     "start": "node server.mjs",
     "check": "node --check server.mjs && node --check lib/core.mjs && node --check lib/staff-auth.mjs && node --check lib/staff-crypto.mjs && node --check lib/staff-policy.mjs && node --check public/app.js && node --check public/staff.js",
     "test": "node --test --test-concurrency=1 test/backup.test.mjs test/backup-keyring.test.mjs test/provider-retention.test.mjs test/core-key-rotation.test.mjs test/backup-readiness.test.mjs test/backup-source.test.mjs test/deployment-identity.test.mjs test/provider-restore-drill.test.mjs test/core.test.mjs test/offsite-backup.test.mjs test/readiness.test.mjs test/release-evidence-gate.test.mjs test/staff-auth.test.mjs && node --test --test-isolation=none --test-concurrency=1 test/operator-http.test.mjs test/staff-http.test.mjs test/shared-bootstrap-auth.test.mjs"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.3"
   }
 }

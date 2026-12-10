@@ -25,7 +25,7 @@ try {
   }
   const bundle = readJSON(join(evidenceRoot, 'bundle.json'));
   const report = verifyEvidenceBundle(bundle, {
-    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, ownerOriginal: workerData.ownerOriginal
+    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, reviewReceipt:workerData.reviewReceipt, ownerOriginal: workerData.ownerOriginal
   });
   const passed = key => report.gates[key]?.status === 'PASS';
   const provider = report.provider_release;

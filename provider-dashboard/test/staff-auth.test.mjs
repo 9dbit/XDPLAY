@@ -188,3 +188,52 @@ test('only an Owner with fresh MFA can verify a signed original in company custo
  f.tick(720*3600000);
  assert.equal(ownerLegalStatus(f.core).signed_original,null);
 });
+
+test('assigned reviewer passkey binds the exact recovery report and active production deployment',async t=>{
+ const {assignReview,finishReview,recoveryInbox,recoveryReceipt,reviewOptions}=await import('../lib/recovery-review.mjs');
+ const {createHash,generateKeyPairSync,sign,randomBytes}=await import('node:crypto');
+ const {isoCBOR}=await import('@simplewebauthn/server/helpers');
+ const f=fixture(t,'production'),a=await owner(f),b=await member(f,a,'auditor'),other=await member(f,a,'auditor','other');
+ const c=f.core,coreCommit='a'.repeat(40),engineCommit='b'.repeat(40),date=new Date(f.now()-1000).toISOString();
+ c.env.RAILWAY_GIT_COMMIT_SHA=coreCommit;c.env.RAILWAY_DEPLOYMENT_ID='qa-rollout';
+ const files={'LAPORAN.md':'QA fixture only','drill-scope.json':JSON.stringify({scope_limit:'Empty journals'}),
+  'target-for-comparison.json':JSON.stringify({environment:'production',deployment_id:c.deploymentIdentity.deployment_id,
+   source_commits:{core:'c'.repeat(40),uno:engineCommit,mahjong:engineCommit,skygate:engineCommit}})};
+ for(const [engine,game] of Object.entries({uno:'uno-luck',mahjong:'mahjong-wild',skygate:'skygate-5000'})){
+  const base={engine,engine_commit:engineCommit,sha256:'d'.repeat(64),ciphertext_sha256:'f'.repeat(64),source_service_id:game+'-prod',
+   source_volume_id:'source-vol',test_volume_id:'new-vol',test_service_id:'recovery',completed_at:date,rows:{sessions:0}};
+  files[engine+'.json']=JSON.stringify({backup:{...base,game:engine,verified_at:date},restore:{...base,event:'xdplay.native_drill.restore',
+   test_deployment_id:'first',snapshot_at:date},reopen:{...base,event:'xdplay.native_drill.reopen',test_deployment_id:'second'}});
+  c.run("UPDATE games SET health='ok',health_json=?,checked_at=? WHERE id=?",JSON.stringify({source_commit:engineCommit,
+   deployment_identity:{environment:'production',game_id:game,core_deployment_id:c.deploymentIdentity.deployment_id,identity_bound:true,deployment_id:game+'-prod'}}),f.now(),game);
+ }
+ const record=assignReview(c,a.session,{files,reviewer:b.id,previous:null});
+ const view=recoveryInbox(c,b.session).review,request={...record,digest:view.digest};
+ assert.equal(recoveryInbox(c,other.session).review,null);
+ await assert.rejects(reviewOptions(c,other.session,{...request,action:'register'}),error('ASSIGNED_REVIEWER_REQUIRED'));
+ const rp=createHash('sha256').update('xd-play.com').digest(),id=randomBytes(32),pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ const jwk=pair.publicKey.export({format:'jwk'}),encode=x=>Buffer.from(x).toString('base64url');
+ const cose=isoCBOR.encode(new Map([[1,2],[3,-7],[-1,1],[-2,Buffer.from(jwk.x,'base64url')],[-3,Buffer.from(jwk.y,'base64url')]]));
+ const client=(type,challenge)=>Buffer.from(JSON.stringify({type,challenge,origin:'https://xd-play.com'}));
+ const identity={type:'public-key',id:encode(id),rawId:encode(id),clientExtensionResults:{}};
+ const register={...request,action:'register'},options=await reviewOptions(c,b.session,register);
+ const auth=Buffer.concat([rp,Buffer.from([0x45,0,0,0,0]),Buffer.alloc(16),Buffer.from([0,id.length]),id,cose]);
+ await finishReview(c,b.session,{...register,response:{...identity,response:{clientDataJSON:encode(client('webauthn.create',options.challenge)),
+  attestationObject:encode(isoCBOR.encode(new Map([['fmt','none'],['authData',auth],['attStmt',new Map()]])))}}});
+ assert.equal(recoveryInbox(c,b.session).registered,true);
+ const decision=async (req,action,counter)=>{
+  const opts=await reviewOptions(c,b.session,{...req,action}),bytes=client('webauthn.get',opts.challenge);
+  const authenticator=Buffer.concat([rp,Buffer.from([5,0,0,0,counter])]);
+  return {...req,action,response:{...identity,response:{clientDataJSON:encode(bytes),authenticatorData:encode(authenticator),
+   signature:encode(sign('sha256',Buffer.concat([authenticator,createHash('sha256').update(bytes).digest()]),pair.privateKey))}}};
+ };
+ const proof=await decision(request,'approve',1);
+ await finishReview(c,b.session,proof);assert.equal(recoveryReceipt(c).digest,request.digest);
+ await assert.rejects(finishReview(c,b.session,proof),error('REVIEW_CHANGED'));
+ c.env.RAILWAY_DEPLOYMENT_ID='different-rollout';assert.equal(recoveryReceipt(c),null);c.env.RAILWAY_DEPLOYMENT_ID='qa-rollout';
+ const next=assignReview(c,a.session,{files:{...files,'LAPORAN.md':'Revised QA report'},reviewer:b.id,previous:record.id});
+ assert.equal(recoveryReceipt(c),null);
+ const revised={id:next.id,digest:recoveryInbox(c,b.session).review.digest};assert.notEqual(revised.digest,request.digest);
+ await finishReview(c,b.session,await decision(revised,'retest',2));
+ assert.equal(recoveryInbox(c,b.session).review.status,'retest');assert.equal(recoveryReceipt(c),null);
+});

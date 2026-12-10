@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
+import {assignReview,finishReview,recoveryInbox,recoveryReceipt,reviewOptions} from './lib/recovery-review.mjs';
 import {Core} from './lib/core.mjs';
 import {startOffsiteBackup} from './lib/offsite-backup.mjs';
 import {backupReadiness} from './lib/backup-readiness.mjs';
@@ -17,7 +18,7 @@ const env=process.env,port=Number(env.PORT||8080),root=resolve(import.meta.dirna
 const staffScript = Buffer.concat([
  await readFile(resolve(root, 'staff.js')),
  Buffer.from('\n;\n'),
- await readFile(resolve(root, 'vendor/qrcode.js'))
+ await readFile(resolve(root, 'vendor/qrcode.js')), Buffer.from('\n;\n'), await readFile(resolve(root,'review-inbox.js'))
 ]);
 if((env.PANEL_ADMIN_PASSWORD||'').length<16||(env.PANEL_AUDITOR_PASSWORD||'').length<16)throw Error('Admin and auditor passwords must be configured');
 export const core=new Core({env});
@@ -96,12 +97,18 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/staff/mfa/reset'&&method==='POST'){send(res,200,await staff.resetMfa(session,json(await readBody(req))),undefined,{'Set-Cookie':cookie('',0)});return;}
    const staffMatch=path.match(/^\/api\/staff\/(staff_[\w-]+)(?:\/(revoke|invite))?$/);
    if(staffMatch&&method==='POST'){send(res,200,staffMatch[2]==='revoke'?staff.revoke(session,staffMatch[1]):staffMatch[2]==='invite'?staff.reissueInvitation(session,staffMatch[1]):staff.update(session,staffMatch[1],json(await readBody(req))));return;}
+   if(path==='/api/recovery-review' && method==='GET'){send(res,200,recoveryInbox(core,session));return;}
+   if(path==='/api/recovery-review' && method==='POST'){send(res,201,assignReview(core,session,json(await readBody(req))));return;}
+   if(path==='/api/recovery-review/options' && method==='POST'){send(res,200,await reviewOptions(core,session,json(await readBody(req))));return;}
+   if(path==='/api/recovery-review/confirm' && method==='POST'){send(res,200,await finishReview(core,session,json(await readBody(req))));return;}
    if(path==='/api/backup-status'&&method==='GET'){admin(session);send(res,200,backupState);return;}
    if(path==='/api/release-control'&&method==='GET'){
     const mode=core.releaseMode();
     const owner_legal=ownerLegalStatus(core);
-    const receipt=await releaseMaterials({ownerOriginal:owner_legal.signed_original || null});
-    const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery,legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
+    const reviewReceipt=recoveryReceipt(core);
+    const receipt=await releaseMaterials({reviewReceipt,ownerOriginal:owner_legal.signed_original || null});
+    if((recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
+    const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery || Boolean(reviewReceipt),legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
     const provider_checks={
       backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,
       engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,
@@ -123,7 +130,9 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     requireStaff(core,session,'release:legal');
     if(core.deploymentIdentity.environment!=='production')fail(409,'PRODUCTION_RELEASE_REQUIRED');
     const ownerOriginal=ownerLegalStatus(core).signed_original || null;
-    const receipt=await releaseMaterials({fresh:true,ownerOriginal});
+    const reviewReceipt=recoveryReceipt(core);
+    const receipt=await releaseMaterials({fresh:true,ownerOriginal,reviewReceipt});
+    if((recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
     if((ownerLegalStatus(core).signed_original?.verification_id || null)!==(ownerOriginal?.verification_id || null))fail(409,'LEGAL_DECISION_CHANGED');
     const owner=requireStaff(core,session,'release:legal');
     const check={status:receipt.status,ready:receipt.complete,report:receipt.owner_review || null};
