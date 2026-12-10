@@ -20,7 +20,7 @@ export async function bootstrapQualification(core,{fetchImpl=fetch}={}){
  const currency=config.currency||'VCOIN',scale=config.scale??2;need(currency==='VCOIN'&&scale===2,'qualification uses virtual test credits only');
  const walletURL=wallet.origin+'/wallet',now=core.clock();let existing=core.get('SELECT * FROM operators WHERE id=?',opId);
  if(!existing){
-  const created=core.createOperator({name:'Soft Tech Internal Wallet Qualification',games:['uno-luck','mahjong-wild','skygate-5000'],currency,scale,wallet_mode:'seamless',wallet_url:walletURL,protocol_version:2,return_origins:[env.CORE_PUBLIC_ORIGIN],initial_minor:'0',max_stake_minor:'10000000',max_payout_minor:'1000000000000'},'system:qualification',{internal:true,id:opId});
+  const created=core.createOperator({name:'XDPLAY Internal Wallet Qualification',games:['uno-luck','mahjong-wild','skygate-5000'],currency,scale,wallet_mode:'seamless',wallet_url:walletURL,protocol_version:2,return_origins:[env.CORE_PUBLIC_ORIGIN],initial_minor:'0',max_stake_minor:'10000000',max_payout_minor:'1000000000000'},'system:qualification',{internal:true,id:opId});
   core.transaction(()=>{
    core.run('UPDATE api_keys SET revoked_at=? WHERE operator_id=?',now,opId);
    core.run('INSERT INTO api_keys VALUES(?,?,?,?,?,?)',credentials.key_id,opId,core.vault.seal(credentials.secret),JSON.stringify(['games:read','sessions:write','reports:read']),null,now);

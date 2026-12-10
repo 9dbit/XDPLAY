@@ -61,7 +61,8 @@ export class StaffAuth{
   this.core.run('DELETE FROM staff_enrollments WHERE staff_id=?',user.id);
   this.core.run('INSERT INTO staff_enrollments(token_hash,staff_id,secret_box,auth_version,expires_at,created_at) VALUES(?,?,?,?,?,?)',sha(token),user.id,this.core.vault.seal(secret),user.auth_version,expires,now);
   this.audit('staff:'+user.id,'staff.mfa_enrollment_started',user.id);
-  const issuer='Soft Tech '+this.core.deploymentIdentity.environment;
+  const environment=this.core.deploymentIdentity.environment;
+  const issuer=environment==='production'?'XDPLAY':'XDPLAY '+environment;
   return {enrollment_required:true,enrollment_token:token,secret,otpauth_uri:'otpauth://totp/'+encodeURIComponent(issuer+':'+user.username)+'?secret='+secret+'&issuer='+encodeURIComponent(issuer)+'&algorithm=SHA1&digits=6&period=30',expires_at:expires,username:user.username};
  }
  async bootstrap(session,data){

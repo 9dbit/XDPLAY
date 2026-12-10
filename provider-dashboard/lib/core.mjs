@@ -122,7 +122,12 @@ export class Core {
   });
   return this.get('SELECT * FROM release_requests WHERE id=?',id);
  }
- operatorView(op){return {id:op.id,name:op.name,status:op.status,environment:op.environment,games:parse(op.games_json),game_modes:this.operatorGameModes(op.id),currency:op.currency,scale:op.scale,wallet_mode:op.wallet_mode,wallet_protocol_version:this.get('SELECT version FROM operator_wallet_protocol WHERE operator_id=?',op.id)?.version??1,wallet_url:op.wallet_url,return_origins:parse(op.return_origins_json),initial_minor:op.initial_minor,max_stake_minor:op.max_stake_minor,max_payout_minor:op.max_payout_minor,internal:!!op.internal,created_at:op.created_at};}
+ operatorView(op){
+  // Existing system operators keep their IDs and stored audit history.
+  let name=op.name;
+  if(op.internal && name==='Soft Tech Internal QA')name='XDPLAY Internal QA';
+  if(op.internal && name==='Soft Tech Internal Wallet Qualification')name='XDPLAY Internal Wallet Qualification';
+  return {id:op.id,name,status:op.status,environment:op.environment,games:parse(op.games_json),game_modes:this.operatorGameModes(op.id),currency:op.currency,scale:op.scale,wallet_mode:op.wallet_mode,wallet_protocol_version:this.get('SELECT version FROM operator_wallet_protocol WHERE operator_id=?',op.id)?.version??1,wallet_url:op.wallet_url,return_origins:parse(op.return_origins_json),initial_minor:op.initial_minor,max_stake_minor:op.max_stake_minor,max_payout_minor:op.max_payout_minor,internal:!!op.internal,created_at:op.created_at};}
  createOperator(input,actor='admin',{internal=false,id=null}={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail(422,'OBJECT_REQUIRED');
   if(this.deploymentIdentity.environment==='production')fail(423,'PRODUCTION_GATES_PENDING');
@@ -150,7 +155,7 @@ export class Core {
   });
   return {operator:this.operatorView(this.operator(opId)),credential:{key_id:keyId,secret,scopes,protocol_version:protocolVersion,environment:this.deploymentIdentity.environment,audience:this.deploymentIdentity.deployment_id},...(mode==='seamless'?{wallet_signing_secret:walletSecret}:{}),note:'Secrets are shown only now. Store server-side.'};
  }
- internalOperator(){let op=this.get("SELECT * FROM operators WHERE id='st-internal'");if(!op){this.createOperator({name:'Soft Tech Internal QA',games:catalog.map(g=>g.id),currency:'VCOIN',scale:2,return_origins:[this.env.CORE_PUBLIC_ORIGIN||'https://soft-tech-provider-panel.up.railway.app']},'system',{internal:true,id:'st-internal'});op=this.operator('st-internal');}return op;}
+ internalOperator(){let op=this.get("SELECT * FROM operators WHERE id='st-internal'");if(!op){this.createOperator({name:'XDPLAY Internal QA',games:catalog.map(g=>g.id),currency:'VCOIN',scale:2,return_origins:[this.env.CORE_PUBLIC_ORIGIN||'https://soft-tech-provider-panel.up.railway.app']},'system',{internal:true,id:'st-internal'});op=this.operator('st-internal');}return op;}
  updateOperator(id,input,actor='admin'){
   const op=this.operator(id);if(op.internal)fail(409,'INTERNAL_OPERATOR_PROTECTED');
   if(input.status!==undefined&&!['enabled','disabled'].includes(input.status))fail(422,'INVALID_STATUS');
@@ -229,7 +234,7 @@ export class Core {
    if(s.status==='revoked'||s.expires_at<=this.clock())fail(401,'SESSION_EXPIRED');
    if(s.launch_expires_at<=this.clock())fail(401,'LAUNCH_EXPIRED');
    this.run("UPDATE sessions SET status='active',redeem_request=?,last_seen_at=? WHERE id=?",p.request_id,this.clock(),s.id);
-   return {tenant_id:op.id,operator_id:op.id,player_id:s.player_id,session_id:s.id,game:s.game_id,coin_scale:s.scale,currency:s.currency,provider:'soft-tech',environment:this.deploymentIdentity.environment,deployment_id:this.deploymentIdentity.deployment_id,core_deployment_id:this.deploymentIdentity.deployment_id,expires_at:new Date(s.expires_at).toISOString(),navigation:s.return_url?{home_url:s.return_url,label:'Soft Tech'}:null};
+   return {tenant_id:op.id,operator_id:op.id,player_id:s.player_id,session_id:s.id,game:s.game_id,coin_scale:s.scale,currency:s.currency,provider:'soft-tech',environment:this.deploymentIdentity.environment,deployment_id:this.deploymentIdentity.deployment_id,core_deployment_id:this.deploymentIdentity.deployment_id,expires_at:new Date(s.expires_at).toISOString(),navigation:s.return_url?{home_url:s.return_url,label:'XDPLAY'}:null};
   });
  }
  async status(key,p){
@@ -237,7 +242,7 @@ export class Core {
   this.run('UPDATE sessions SET last_seen_at=? WHERE id=?',this.clock(),s.id);
   const bal=op.wallet_mode==='sandbox'?{balance_minor:player.balance_minor}:await this.transport(op,this.vault.open(op.wallet_secret),'balance',{player_ref:player.player_ref},{allowLocal:this.allowLocal});
   units(bal.balance_minor);
-  return {session_id:s.id,tenant_id:op.id,player_id:s.player_id,game:s.game_id,balance:bal.balance_minor,reserved:'0',coin_scale:s.scale,currency:s.currency,expires_at:new Date(s.expires_at).toISOString(),session_expired:s.status==='revoked'||s.expires_at<=this.clock(),navigation:s.return_url?{home_url:s.return_url,label:'Soft Tech'}:null};
+  return {session_id:s.id,tenant_id:op.id,player_id:s.player_id,game:s.game_id,balance:bal.balance_minor,reserved:'0',coin_scale:s.scale,currency:s.currency,expires_at:new Date(s.expires_at).toISOString(),session_expired:s.status==='revoked'||s.expires_at<=this.clock(),navigation:s.return_url?{home_url:s.return_url,label:'XDPLAY'}:null};
  }
  append(op,pid,sid,rid,gid,kind,amount,reference,balanceOverride=null){
   if(this.get('SELECT id FROM ledger WHERE operator_id=? AND reference=? AND kind=?',op.id,reference,kind))return;
