@@ -33,16 +33,46 @@ test('console checks external operator and signed native restore scope against t
   XDPLAY_RELEASE_TARGET_FILE:targetFile,RAILWAY_GIT_COMMIT_SHA:f.target.source_commits.core,
   XDPLAY_CERTIFICATION_OPERATOR_ID:'external-company-wallet'};
  const core={env,deploymentIdentity:{deployment_id:f.target.deployment_id,environment:'production'}};
- const read=()=>releaseMaterialsReader(core)();
+ const reader=releaseMaterialsReader(core);
+ const read=()=>reader({fresh:true});
  json(path.join(f.root,'bundle.json'),f.bundle);
  let result=await read();assert.equal(result.wallet,true);assert.equal(result.recovery,false);
+ assert.equal(result.owner_review.required,20);
+ assert.equal(result.owner_review.gates.find(g=>g.name==='legal_signoff').key_id,'key-legal_approver');
+ assert.match(result.owner_review.bundle_sha256,/^[a-f0-9]{64}$/);
+ const firstDigest=result.owner_review.bundle_sha256;
  const index=f.bundle.attestations.findIndex(e=>e.payload.gate==='restore_drill'),original=f.bundle.attestations[index];
  f.bundle.attestations[index]=f.signed('engineering_reviewer',{...original.payload,classification:'native_volume_restore',
   recovered_engine_commits:Object.fromEntries(['uno','mahjong','skygate'].map(k=>[k,f.target.source_commits[k]]))});
  json(path.join(f.root,'bundle.json'),f.bundle);
  result=await read();assert.equal(result.recovery,true);assert.equal(result.complete,false);
+ assert.notEqual(result.owner_review.bundle_sha256,firstDigest);
+ assert.ok(result.owner_review.errors.some(error=>error.includes('EVIDENCE_SET')));
+ assert.equal(result.owner_review.gates.filter(g=>g.status==='PASS').length,20);
  env.XDPLAY_CERTIFICATION_OPERATOR_ID='different-wallet';
  assert.equal((await read()).wallet,false);
  env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
  assert.equal((await read()).recovery,false);
+});
+
+test('production legal gate takes the Owner audit receipt and final approvals bind its exact version',t=>{
+ const f=fixture();t.after(f.cleanup);
+ const original={method:'signed_hard_copy',target:f.target.deployment_id+'/'+f.target.source_commits.core,
+  decision_id:'decision-one',verification_id:'verification-one',verified_at:f.now-2000,reference:'ARCHIVE-001',verified_by:'owner'};
+ const check=ownerOriginal=>verifyEvidenceBundle(f.bundle,{registry:f.registry,evidenceRoot:f.root,expectedTarget:f.target,now:f.now,ownerOriginal});
+ assert.equal(check(null).gates.legal_signoff.status,'BLOCKED');
+ f.bundle.attestations=f.bundle.attestations.filter(entry=>entry.payload.gate!=='legal_signoff');
+ f.bundle.ownerOriginal=original;
+ assert.equal(check(null).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check(original).gates.legal_signoff.method,'signed_hard_copy');
+ assert.equal(check(original).ready,false);
+ const digest=check(original).evidence_set_sha256;
+ for(const [action,role] of [['request','release_requester'],['approve','release_approver']]){
+  f.bundle.release_approvals[action]=f.signed(role,{...f.bundle.release_approvals[action].payload,evidence_set_sha256:digest});
+ }
+ assert.equal(check(original).ready,true);
+ assert.equal(check({...original,verification_id:'verification-two'}).ready,false);
+ assert.equal(check({...original,target:'wrong-release'}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check({...original,verified_at:f.now-721*3600000}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check(null).ready,false);
 });

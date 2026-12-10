@@ -70,6 +70,12 @@ test('real HTTP staff migration, MFA replay, RBAC, independent release approval 
   assert.equal((await ok('/api/session',{session:owner})).result.identity.staff.username,bootstrap.username);
 
   const approver=await invite(owner,'approver'),auditor=await invite(owner,'auditor'),operator=await invite(owner,'operator');
+  const verifyPath='/api/release-control/verify-signatures';
+  await denied(verifyPath,{session:owner,csrf:false,data:{}},403,'CSRF_REQUIRED');
+  await denied(verifyPath,{session:operator,data:{}},403,'STAFF_PERMISSION_DENIED');
+  await denied(verifyPath,{session:approver,data:{}},403,'STAFF_PERMISSION_DENIED');
+  await denied(verifyPath,{session:shared,data:{}},403,'NAMED_STAFF_REQUIRED');
+  await denied(verifyPath,{session:owner,data:{}},409,'PRODUCTION_RELEASE_REQUIRED');
   await denied('/api/staff',{session:auditor,data:{username:'forbidden',display_name:'Forbidden Fixture',person_ref:'forbidden-person',role:'owner'}},403,'STAFF_PERMISSION_DENIED');
   await denied('/api/staff',{session:owner,data:{username:'alias-for-owner',display_name:'Same Person Alias',person_ref:bootstrap.person_ref,role:'approver'}},409,'STAFF_PERSON_EXISTS');
   await denied('/api/operators',{session:approver,data:{name:'Forbidden Approver Operator',games:['uno-luck']}},403,'STAFF_PERMISSION_DENIED');

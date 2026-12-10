@@ -4,17 +4,23 @@ const pending = status => ({status, wallet:false, recovery:false, legal:false, c
 
 // These receipts inform the staff dashboard. Keep verification off the request/ledger event loop.
 export function releaseMaterialsReader(core) {
-  let running, recent, readAt = 0;
-  return async () => {
+  let running, runningKey, recent, recentKey, readAt = 0;
+  return async function read({fresh=false,ownerOriginal}={}) {
     const {env, deploymentIdentity} = core;
     if (deploymentIdentity.environment !== 'production' || !env.XDPLAY_RELEASE_EVIDENCE_DIR ||
       !env.XDPLAY_REVIEWER_REGISTRY_FILE || !env.XDPLAY_RELEASE_TARGET_FILE) return pending('not_configured');
     const now = Date.now();
-    if (recent && now >= readAt && now - readAt < 30000) return recent;
-    if (running) return running;
+    const key=JSON.stringify([env.RAILWAY_GIT_COMMIT_SHA,ownerOriginal?.verification_id || null,ownerOriginal===undefined]);
+    if (!fresh && recent && recentKey===key && now >= readAt && now - readAt < 30000) return recent;
+    if (running) {
+      if (runningKey===key) return running;
+      await running;
+      return read({fresh,ownerOriginal});
+    }
+    runningKey=key;
     running = new Promise(resolve => {
       const worker = new Worker(new URL('./release-material-worker.mjs', import.meta.url), {env:{}, workerData:{
-        root:env.XDPLAY_RELEASE_EVIDENCE_DIR, registryFile:env.XDPLAY_REVIEWER_REGISTRY_FILE,
+        ownerOriginal, root:env.XDPLAY_RELEASE_EVIDENCE_DIR, registryFile:env.XDPLAY_REVIEWER_REGISTRY_FILE,
         targetFile:env.XDPLAY_RELEASE_TARGET_FILE, operatorId:env.XDPLAY_CERTIFICATION_OPERATOR_ID, deployment:deploymentIdentity.deployment_id, commit:env.RAILWAY_GIT_COMMIT_SHA
       }});
       const timer = setTimeout(() => { void worker.terminate(); }, 15000);
@@ -24,6 +30,7 @@ export function releaseMaterialsReader(core) {
     });
     try {
       recent = await running;
+      recentKey=key;
       readAt = Date.now();
       return recent;
     } finally { running = null; }

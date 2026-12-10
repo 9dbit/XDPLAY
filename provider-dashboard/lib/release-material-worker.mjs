@@ -1,8 +1,13 @@
 import {parentPort, workerData} from 'node:worker_threads';
 import {readFileSync, statSync, realpathSync} from 'node:fs';
 import {join, sep} from 'node:path';
-import {verifyEvidenceBundle} from './release-evidence.mjs';
+import {createHash} from 'node:crypto';
+import {canonicalJSON, verifyEvidenceBundle} from './release-evidence.mjs';
 
+// Verifier exceptions may contain local paths. Return only stable error codes to the panel.
+function safeReason(value) {
+  return /^(?:(?:request|approve):)?[A-Z][A-Z0-9_]{1,100}$/.test(value) ? value : 'EVIDENCE_READ_FAILED';
+}
 function readJSON(path) {
   const stat = statSync(path);
   if (!stat.isFile() || stat.size > 4 * 1024 * 1024) throw Error('INVALID_FILE');
@@ -18,15 +23,25 @@ try {
   if (target.environment !== 'production' || target.deployment_id !== deployment || target.source_commits?.core !== commit) {
     throw Error('RELEASE_TARGET_MISMATCH');
   }
-  const report = verifyEvidenceBundle(readJSON(join(evidenceRoot, 'bundle.json')), {
-    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target
+  const bundle = readJSON(join(evidenceRoot, 'bundle.json'));
+  const report = verifyEvidenceBundle(bundle, {
+    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, ownerOriginal: workerData.ownerOriginal
   });
   const passed = key => report.gates[key]?.status === 'PASS';
   parentPort.postMessage({
     status: report.ready ? 'verified' : 'incomplete',
     wallet: passed('wallet_external_operator') && Boolean(operatorId) && report.external_operator_id === operatorId,
     recovery: report.native_volume_restore === true && ['backup_uno', 'backup_mahjong', 'backup_skygate', 'restore_drill'].every(passed),
-    legal: passed('legal_signoff'), verified_at: report.verified_at, complete: report.ready
+    legal: passed('legal_signoff'), verified_at: report.verified_at, complete: report.ready,
+    owner_review: {
+      target, bundle_sha256: createHash('sha256').update(canonicalJSON(bundle)).digest('hex'),
+      verified_at: report.verified_at, required: report.required_gates, evidence_set_sha256: report.evidence_set_sha256,
+      gates: Object.entries(report.gates).map(([name, gate]) => ({
+        name, status: gate.status, key_id: gate.key_id, method: gate.method, materials: gate.materials,
+        reasons: (gate.errors || []).map(safeReason)
+      })),
+      errors: [...report.errors, ...report.approval_errors].map(safeReason)
+    }
   });
 } catch {
   parentPort.postMessage({status:'unverified', wallet:false, recovery:false, legal:false, complete:false});
