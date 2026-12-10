@@ -1,3 +1,4 @@
+import {ownerLegalStatus, recordOwnerLegal} from '../lib/owner-legal.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -135,4 +136,25 @@ test('MFA attempt budgets persist when enrollment challenges are replaced and on
  f.restart();assert.throws(()=>f.staff.stepUp(a.session,{code:totp(a.secret,{time:f.now()})}),error('AUTH_RATE_LIMITED'));
  f.tick(10*60000+1);f.staff.stepUp(a.session,{code:totp(a.secret,{time:f.now()})});
  assert.equal(f.staff.identity(a.session).mfa_fresh,true);
+});
+
+test('Owner legal decisions require fresh MFA and bind a review reference to the exact release',async t=>{
+ const f=fixture(t,'production'),a=await owner(f),b=await member(f,a,'approver');
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ const start=ownerLegalStatus(f.core);
+ assert.equal(start.approved,false);
+ const input={decision:'approve',reference:'LEGAL-2026-12',target:start.target,previous_decision:null};
+ assert.throws(()=>recordOwnerLegal(f.core,b.session,input),error('STAFF_PERMISSION_DENIED'));
+ const result=recordOwnerLegal(f.core,a.session,input);
+ assert.equal(result.approved,true);
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,input),error('LEGAL_DECISION_CHANGED'));
+ f.env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
+ assert.equal(ownerLegalStatus(f.core).approved,false);
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,input),error('LEGAL_RELEASE_TARGET_CHANGED'));
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ const withdrawal={...input,decision:'withdraw',previous_decision:result.decision_id};
+ assert.equal(recordOwnerLegal(f.core,a.session,withdrawal).approved,false);
+ f.tick(11*60000);
+ assert.throws(()=>recordOwnerLegal(f.core,a.session,input),error('MFA_STEP_UP_REQUIRED'));
+ assert.equal(f.core.all("SELECT id FROM audit WHERE event='release.owner_legal_decision'").length,2);
 });

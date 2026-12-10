@@ -41,6 +41,17 @@ async function refreshRelease(){
  if(pre){pre.disabled=!canStaff('release:activate')||!d.checks.backup_verified;pre.title='Individual staff MFA and verified backup required';}
  const sandbox=document.querySelector('[data-release-mode="sandbox"]');if(sandbox)sandbox.disabled=state.role!=='admin'||d.mode==='sandbox';
  c.innerHTML=Object.entries(d.checks).map(([k,v])=>'<p>'+tag(v?'passed':'pending')+' '+esc(k.replaceAll('_',' '))+'</p>').join('');
+ if(d.owner_legal?.available){
+  const legal=d.owner_legal;
+  c.insertAdjacentHTML('beforeend','<h3>Owner legal approval</h3><p>'+esc(legal.approved?'Approved':'Awaiting approval')+
+    (legal.recorded_by?' · '+esc(legal.recorded_by)+' · '+esc(legal.reference)+' · '+esc(time(legal.recorded_at)):'')+'</p>'+
+    '<p>Signed legal review: '+esc(d.evidence.legal?'verified':'pending')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
+  if(canStaff('release:legal')){
+   const action=legal.approved?'withdraw':'approve';
+   c.insertAdjacentHTML('beforeend',btn(legal.approved?'WITHDRAW OWNER APPROVAL':'REVIEW LEGAL APPROVAL',
+    'data-owner-legal="'+action+'" data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+'"'));
+  }
+ }
  const el=$('release-requests');if(!el)return;
  const actions=r=>{const action={requested:'validate',validated:'approve',approved:'activate'}[r.status];if(!action||!canStaff('release:'+action))return '';if(action==='approve'&&r.requested_by==='staff:'+state.identity.staff.id)return '<span class="tiny">A different person must approve</span>';return btn(action.toUpperCase(),'data-advance-release="'+esc(r.id)+'" data-release-action="'+action+'"');};
  el.innerHTML='<p>Requests and decisions require individual staff accounts and recent MFA. '+(state.identity?.kind==='staff'?'Signed in as '+esc(state.identity.staff.display_name)+'.':'Open Staff & MFA to enroll or sign in individually.')+'</p>'+(canStaff('release:request')?'<div class="action-stack">'+btn('REQUEST PRE-PRODUCTION','data-request-release')+'</div>':'')+(history.requests.length?table(['Operator / Game','Mode','Status / People','Action'],history.requests.map(r=>'<tr><td>'+esc(r.operator_id)+'<br>'+esc(r.game_id)+'</td><td>'+esc(r.requested_mode)+'</td><td>'+tag(r.status)+'<br><small class="tiny">Requested: '+esc(r.requested_by)+'<br>Approved: '+esc(r.approved_by||'Pending')+'</small></td><td>'+actions(r)+'</td></tr>')):empty('No release requests yet.'));
@@ -61,6 +72,27 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(b.dataset.page){page(b.dataset.page);return;}if(b.dataset.download){const file={html:'developer.html',json:'openapi.json',client:'client.mjs'}[b.dataset.download];location.href='/api/download/'+file;return;}
   if(b.hasAttribute('data-request-release')){const operators=state.data.operators.filter(o=>!o.internal&&o.status==='enabled');if(!operators.length)throw Error('Create an external operator first');const op=prompt('Operator ID:\\n'+operators.map(o=>o.id+' ('+o.name+')').join('\\n'),operators[0].id);if(!op)return;const o=operators.find(x=>x.id===op);if(!o)throw Error('Unknown operator');const game=prompt('Game ID:\\n'+o.games.join('\\n'),o.games[0]);if(!game)return;if(!o.games.includes(game))throw Error('Game not assigned');await post('/api/release-requests',{operator_id:op,game_id:game,mode:'preproduction'});await refreshRelease();notice('Release request submitted');return;}
   if(b.dataset.advanceRelease){if(!confirm(b.dataset.releaseAction.toUpperCase()+' this release request?'))return;await post('/api/release-requests/'+b.dataset.advanceRelease+'/'+b.dataset.releaseAction,{});await load();await refreshRelease();notice('Release request updated');return;}
+  if(b.dataset.ownerLegal){
+    const action=b.dataset.ownerLegal;
+    modal('<h2>'+esc(action==='approve'?'Approve legal review':'Withdraw legal approval')+'</h2>'+
+      '<p>Production Core release <code>'+esc(b.dataset.target)+'</code></p>'+
+      '<form id="owner-legal-form"><label>Legal review record ID<input name="reference" required minlength="3" maxlength="128" autocomplete="off"></label>'+
+      '<label><input type="checkbox" required> '+esc(action==='approve'?'I reviewed the legal record and approve this release as Owner.':'I withdraw the Owner approval for this release.')+'</label>'+
+      '<button type="submit" class="btn-primary">RECORD DECISION</button></form>');
+    const form=$('owner-legal-form');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const submit=form.querySelector('[type=submit]');
+      if(submit.disabled)return;
+      submit.disabled=true;
+      try{
+        await post('/api/release-control',{action:'owner_legal',decision:action,reference:form.elements.reference.value,
+          target:b.dataset.target,previous_decision:b.dataset.previous||null});
+        $('core-dialog').close();await refreshRelease();notice('Owner decision recorded');
+      }catch(error){notice(error.message);submit.disabled=false;}
+    });
+    return;
+  }
   if(b.hasAttribute('data-release-refresh')){await refreshRelease();return;}
   if(b.dataset.releaseMode){const mode=b.dataset.releaseMode;if(!confirm('Switch to '+mode.toUpperCase()+'? All credits remain virtual.'))return;const confirmation=prompt('Type CONFIRM '+mode.toUpperCase()+' to proceed:');if(confirmation===null)return;await post('/api/release-control',{mode,confirmation});await refreshRelease();notice('Operating mode updated: '+mode);return;}
   if(b.hasAttribute('data-add-operator')){operatorForm();return;}

@@ -6,6 +6,8 @@ import {startOffsiteBackup} from './lib/offsite-backup.mjs';
 import {backupReadiness} from './lib/backup-readiness.mjs';
 import {Fault,fail,random,sha,equal,json} from './lib/security.mjs';
 import {spec,developerHTML,signingExample} from './lib/docs.mjs';
+import {releaseMaterialsReader} from './lib/release-materials.mjs';
+import {ownerLegalStatus, recordOwnerLegal} from './lib/owner-legal.mjs';
 import {StaffAuth} from './lib/staff-auth.mjs';
 import {requireStaff} from './lib/staff-policy.mjs';
 import {bootstrapQualification} from './lib/qualification-bootstrap.mjs';
@@ -19,6 +21,7 @@ const staffScript = Buffer.concat([
 if((env.PANEL_ADMIN_PASSWORD||'').length<16||(env.PANEL_AUDITOR_PASSWORD||'').length<16)throw Error('Admin and auditor passwords must be configured');
 export const core=new Core({env});
 const staff=new StaffAuth(core);
+const releaseMaterials=releaseMaterialsReader(core);
 const processBootId=random(16);
 let qualificationState={enabled:env.CORE_QUALIFICATION_ENABLED==='true',ready:false},qualificationTimer;
 async function prepareQualification(){
@@ -95,10 +98,12 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/backup-status'&&method==='GET'){admin(session);send(res,200,backupState);return;}
    if(path==='/api/release-control'&&method==='GET'){
     const mode=core.releaseMode();
-    send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),checks:{backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,external_wallet_certified:false,engine_volume_recovery:false,mfa_enabled:staff.readiness().distinct_approvers_available,legal_approval:false},message:'Production activation is locked until all independent release gates pass.'});return;
+    const evidence=await releaseMaterials(), owner_legal=ownerLegalStatus(core);
+    send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,checks:{backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,external_wallet_certified:evidence.wallet,engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,legal_approval:owner_legal.approved,signed_legal_review:evidence.legal},message:'Production activation is locked until all independent release gates pass.'});return;
    }
    if(path==='/api/release-control'&&method==='POST'){
     admin(session);const data=json(await readBody(req));
+    if(data.action==='owner_legal'){send(res,200,recordOwnerLegal(core,session,data));return;}
     if(!['sandbox','preproduction'].includes(data.mode))fail(409,'PRODUCTION_LOCKED');
     if(data.confirmation!=='CONFIRM '+data.mode.toUpperCase())fail(422,'CONFIRMATION_REQUIRED');
     const old=core.get('SELECT value FROM meta WHERE key=?','release_mode')?.value||'sandbox';

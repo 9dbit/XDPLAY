@@ -1,7 +1,7 @@
 import {fail} from './security.mjs';
 
 export const STAFF_ROLES=Object.freeze({
- owner:['self:manage','staff:manage','operations:write','release:request','release:validate','release:approve','release:activate','release:reject','release:cancel'],
+ owner:['self:manage','staff:manage','release:legal','operations:write','release:request','release:validate','release:approve','release:activate','release:reject','release:cancel'],
  operator:['self:manage','operations:write','release:request','release:validate','release:activate','release:cancel'],
  approver:['self:manage','release:approve','release:reject'],
  auditor:['self:manage']

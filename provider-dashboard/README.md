@@ -52,3 +52,20 @@ Existing native adapters use the server-only /api/v4/agency-game/{redeem,status,
 `npm test` runs isolated signing, replay, tenant isolation, launch retry, timeout recovery, currency precision, idempotency, immutable journal, maintenance, API auth and CSRF tests.
 `python test/browser.py` runs Chromium control-panel checks against the real local core.
 `test/acceptance.mjs` runs opt-in real-engine acceptance after deployment, using only internal sandbox operators and virtual credits; no RNG overrides or fabricated rounds.
+
+
+## Production release evidence in the staff console
+
+Release Control displays signed wallet and native recovery results for the production candidate.
+Mount the review material read-only and configure the following Core values through the deployment system.
+
+| Configuration | Contents |
+| --- | --- |
+| `XDPLAY_RELEASE_EVIDENCE_DIR` | Directory containing `bundle.json` and the evidence files referenced by its attestations |
+| `XDPLAY_REVIEWER_REGISTRY_FILE` | Independently maintained trusted reviewer registry outside the evidence directory |
+| `XDPLAY_RELEASE_TARGET_FILE` | Deployment-controlled production identity and five pinned source commits outside the evidence directory |
+| `XDPLAY_CERTIFICATION_OPERATOR_ID` | The external operator identity whose wallet is under review |
+
+The target must match the running Core identity and build. The verifier checks the existing signed-bundle contract in `qualification/README.md`. For the native-volume indicator, the signed `restore_drill` payload must identify its classification as `native_volume_restore` and supply `recovered_engine_commits` for UNO, Mahjong and Skygate under the keys `uno`, `mahjong` and `skygate`. These commits must match the candidate. Attach the actual isolated restore and journal verification reports. The three corresponding engine backup attestations must also pass.
+
+An Owner reviews the legal record in Release Control, enters its record ID, and confirms the decision with a current TOTP-authenticated session. The receipt binds the Owner, production Core deployment and source revision. An Owner can withdraw the decision. A new Core revision or a changed signing Owner authorization invalidates the prior approval. The separate signed legal review and independent release signoffs remain part of the qualification bundle. These controls record readiness only. Financial activation remains locked in this version.

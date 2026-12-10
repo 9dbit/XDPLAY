@@ -21,3 +21,28 @@ test('automation or implementer cannot impersonate independent security review',
 test('other deployment, revoked identity and expired material review are rejected',()=>{const f=fixture();try{f.target={...f.target,deployment_id:'other-production'};assert.equal(verify(f).ready,false);f.target=f.bundle.target;f.registry.keys[0].revoked=true;assert.equal(verify(f).gates.backup_uno.status,'BLOCKED');f.registry.keys[0].revoked=false;const entry=f.bundle.attestations[0];entry.payload.verified_at='2000-01-01T00:00:00Z';f.bundle.attestations[0]=f.signed('engineering_reviewer',entry.payload);assert.equal(verify(f).gates.backup_uno.status,'BLOCKED');}finally{f.cleanup();}});
 test('reference-wallet claim cannot satisfy external operator gate',()=>{const f=fixture();try{const i=f.bundle.attestations.findIndex(x=>x.payload.gate==='wallet_external_operator'),p={...f.bundle.attestations[i].payload,classification:'internal_reference_wallet_conformance',external_operator_id:'op_qualification_test'};f.bundle.attestations[i]=f.signed('operator_certifier',p);assert.equal(verify(f).gates.wallet_external_operator.status,'BLOCKED');}finally{f.cleanup();}});
 test('material traversal and symlink escape are rejected even if signed',()=>{const f=fixture();const outside=mkdtempSync(path.join(os.tmpdir(),'gate-outside-'));try{writeFileSync(path.join(outside,'fixture.txt'),'TEST FIXTURE ONLY — this is not release evidence\n');symlinkSync(path.join(outside,'fixture.txt'),path.join(f.root,'escape.txt'));const p={...f.bundle.attestations[0].payload,materials:[{...f.bundle.attestations[0].payload.materials[0],path:'escape.txt'}]};f.bundle.attestations[0]=f.signed('engineering_reviewer',p);assert.equal(verify(f).gates.backup_uno.status,'BLOCKED');p.materials[0].path='../outside';f.bundle.attestations[0]=f.signed('engineering_reviewer',p);assert.equal(verify(f).gates.backup_uno.status,'BLOCKED');}finally{f.cleanup();rmSync(outside,{recursive:true,force:true});}});
+
+test('console checks external operator and signed native restore scope against the deployed candidate', async t => {
+ const {releaseMaterialsReader}=await import('../../provider-dashboard/lib/release-materials.mjs');
+ const f=fixture(), trust=mkdtempSync(path.join(os.tmpdir(),'xdplay-trust-'));
+ t.after(()=>{f.cleanup();rmSync(trust,{recursive:true,force:true});});
+ const json=(file,x)=>writeFileSync(file,JSON.stringify(x));
+ const registryFile=path.join(trust,'reviewers.json'),targetFile=path.join(trust,'target.json');
+ json(registryFile,f.registry);json(targetFile,f.target);
+ const env={XDPLAY_RELEASE_EVIDENCE_DIR:f.root,XDPLAY_REVIEWER_REGISTRY_FILE:registryFile,
+  XDPLAY_RELEASE_TARGET_FILE:targetFile,RAILWAY_GIT_COMMIT_SHA:f.target.source_commits.core,
+  XDPLAY_CERTIFICATION_OPERATOR_ID:'external-company-wallet'};
+ const core={env,deploymentIdentity:{deployment_id:f.target.deployment_id,environment:'production'}};
+ const read=()=>releaseMaterialsReader(core)();
+ json(path.join(f.root,'bundle.json'),f.bundle);
+ let result=await read();assert.equal(result.wallet,true);assert.equal(result.recovery,false);
+ const index=f.bundle.attestations.findIndex(e=>e.payload.gate==='restore_drill'),original=f.bundle.attestations[index];
+ f.bundle.attestations[index]=f.signed('engineering_reviewer',{...original.payload,classification:'native_volume_restore',
+  recovered_engine_commits:Object.fromEntries(['uno','mahjong','skygate'].map(k=>[k,f.target.source_commits[k]]))});
+ json(path.join(f.root,'bundle.json'),f.bundle);
+ result=await read();assert.equal(result.recovery,true);assert.equal(result.complete,false);
+ env.XDPLAY_CERTIFICATION_OPERATOR_ID='different-wallet';
+ assert.equal((await read()).wallet,false);
+ env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
+ assert.equal((await read()).recovery,false);
+});
