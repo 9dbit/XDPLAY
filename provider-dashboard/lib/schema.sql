@@ -99,3 +99,18 @@ CREATE TABLE IF NOT EXISTS staff_release_signoffs(
 );
 CREATE TRIGGER IF NOT EXISTS staff_signoffs_immutable_update BEFORE UPDATE ON staff_release_signoffs BEGIN SELECT RAISE(ABORT,'staff signoffs are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS staff_signoffs_immutable_delete BEFORE DELETE ON staff_release_signoffs BEGIN SELECT RAISE(ABORT,'staff signoffs are immutable'); END;
+
+CREATE TABLE IF NOT EXISTS recovery_reviews(
+ id TEXT PRIMARY KEY, requester TEXT NOT NULL REFERENCES staff_users(id), reviewer TEXT NOT NULL REFERENCES staff_users(id),
+ requester_version INTEGER NOT NULL, reviewer_version INTEGER NOT NULL, target_json TEXT NOT NULL, files_json TEXT NOT NULL, digest TEXT NOT NULL,
+ expires INTEGER NOT NULL, status TEXT NOT NULL CHECK(status IN('pending','approved','retest','superseded')),
+ created INTEGER NOT NULL, decided INTEGER, assertion_json TEXT
+);
+CREATE TABLE IF NOT EXISTS review_passkeys(
+ id TEXT PRIMARY KEY, staff TEXT NOT NULL REFERENCES staff_users(id), auth_version INTEGER NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL,
+ UNIQUE(staff,auth_version)
+);
+CREATE TABLE IF NOT EXISTS review_challenges(
+ session TEXT PRIMARY KEY, value TEXT NOT NULL UNIQUE, purpose TEXT NOT NULL, review_id TEXT NOT NULL REFERENCES recovery_reviews(id),
+ digest TEXT NOT NULL, expires INTEGER NOT NULL
+);

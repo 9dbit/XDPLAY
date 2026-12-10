@@ -25,12 +25,16 @@ try {
   }
   const bundle = readJSON(join(evidenceRoot, 'bundle.json'));
   const report = verifyEvidenceBundle(bundle, {
-    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, ownerOriginal: workerData.ownerOriginal
+    registry: readJSON(registryFile), evidenceRoot, expectedTarget: target, reviewReceipt:workerData.reviewReceipt, ownerOriginal: workerData.ownerOriginal
   });
   const passed = key => report.gates[key]?.status === 'PASS';
+  const provider = report.provider_release;
   parentPort.postMessage({
+    provider_ready: provider?.ready === true,
+    provider_wallet_reference: provider?.gates.wallet_reference?.status === 'PASS',
+    operator_wallet_profiles: report.operator_wallet_profiles || [],
     status: report.ready ? 'verified' : 'incomplete',
-    wallet: passed('wallet_external_operator') && Boolean(operatorId) && report.external_operator_id === operatorId,
+    wallet: Boolean(operatorId) && (report.operator_wallet_ids || []).includes(operatorId),
     recovery: report.native_volume_restore === true && ['backup_uno', 'backup_mahjong', 'backup_skygate', 'restore_drill'].every(passed),
     legal: passed('legal_signoff'), verified_at: report.verified_at, complete: report.ready,
     owner_review: {
@@ -40,6 +44,11 @@ try {
         name, status: gate.status, key_id: gate.key_id, method: gate.method, materials: gate.materials,
         reasons: (gate.errors || []).map(safeReason)
       })),
+      provider: provider ? {
+        ready:provider.ready, evidence_set_sha256:provider.evidence_set_sha256,
+        pending:Object.keys(provider.gates).filter(name=>provider.gates[name].status !== 'PASS'),
+        errors:provider.approvals.errors.map(safeReason)
+      } : null,
       errors: [...report.errors, ...report.approval_errors].map(safeReason)
     }
   });

@@ -69,3 +69,9 @@ At the integration handoff, `npm run check` and the complete `npm test` passed: 
 - RFC 6238, algorithm and one-time acceptance requirements: https://www.rfc-editor.org/rfc/rfc6238.html
 - OWASP Password Storage Cheat Sheet, scrypt work factors: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - NIST SP 800-63B-4, OTP replay resistance and rate limiting: https://pages.nist.gov/800-63-4/sp800-63b.html
+
+## Technical recovery inbox
+
+Use the branded console at `https://xd-play.com/console#inbox`. The Owner invites the reviewer using the Auditor / assigned technical reviewer option. The recipient activates their named account and enrolls their authenticator. In Approval Inbox the Owner chooses the reviewer and the extracted drill folder containing the original report, original deployment target and native restore / reopen material. Assignment to one request grants that auditor permission to review it. If the personnel reference is an email address, the Owner can open an email draft with the inbox link.
+
+The reviewer opens the report, registers their passkey once for this account authorization, and confirms each approval or retest decision with device user verification. Credentials are scoped to xd-play.com. Changes to the deployment, the three native health identities, active personnel permissions or report invalidate the applicable decision. Backup and restore freshness windows run from the original observations. An older Core revision in the original material remains visible to the reviewer. New requests supersede earlier decisions for current readiness. Release Control accepts an eligible passkey receipt for the four recovery evidence checks. Other release gates and the Owner's legal decision retain their own authorization.
