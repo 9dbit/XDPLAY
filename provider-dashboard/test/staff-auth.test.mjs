@@ -11,9 +11,9 @@ import {random,sha} from '../lib/security.mjs';
 
 const error=code=>e=>e.code===code;
 const password='unit-test-only-'+random(24);
-function fixture(t){
+function fixture(t,environment='sandbox'){
  const dir=mkdtempSync(join(tmpdir(),'st-staff-unit-'));let now=1900000000000;
- const env={NODE_ENV:'test',PANEL_SESSION_SECRET:random(40),PANEL_ADMIN_PASSWORD:'shared-test-'+random(24),CORE_DB_PATH:join(dir,'core.sqlite'),CORE_PUBLIC_ORIGIN:'http://127.0.0.1:18080',UNO_PROVIDER_ORIGIN:'http://127.0.0.1:18081'};
+ const env={NODE_ENV:'test',CORE_ENVIRONMENT:environment,CORE_DEPLOYMENT_ID:'test-staff-'+environment,PANEL_SESSION_SECRET:random(40),PANEL_ADMIN_PASSWORD:'shared-test-'+random(24),CORE_DB_PATH:join(dir,'core.sqlite'),CORE_PUBLIC_ORIGIN:'http://127.0.0.1:18080',UNO_PROVIDER_ORIGIN:'http://127.0.0.1:18081'};
  let core=new Core({env,clock:()=>now}),staff=new StaffAuth(core);
  t.after(()=>{core.close();rmSync(dir,{recursive:true,force:true});});
  return {env,now:()=>now,tick:ms=>now+=ms,get core(){return core;},get staff(){return staff;},restart(){core.close();core=new Core({env,clock:()=>now});staff=new StaffAuth(core);}};
@@ -29,6 +29,17 @@ async function member(f,admin,role,name=role){
  const signed=f.staff.confirmEnrollment({enrollment_token:pending.enrollment_token,code:totp(pending.secret,{time:f.now()-30000})},'unit');
  return {...signed,secret:pending.secret,id:invite.staff.id,get session(){return f.staff.session(signed.token);}};
 }
+
+test('new authenticator entries use matching XDPLAY account and issuer labels',async t=>{
+ for(const [environment,issuer] of [['production','XDPLAY'],['sandbox','XDPLAY sandbox'],['preproduction','XDPLAY preproduction']]){
+  const f=fixture(t,environment);
+  const pending=await f.staff.bootstrap({role:'admin'},{username:'qa+owner',display_name:'Unit Owner',person_ref:'fixture-owner',password,admin_password:f.env.PANEL_ADMIN_PASSWORD});
+  const uri=new URL(pending.otpauth_uri);
+  assert.equal(uri.searchParams.get('issuer'),issuer);
+  assert.equal(decodeURIComponent(uri.pathname.slice(1)),issuer+':qa+owner');
+  assert.equal(uri.searchParams.get('secret'),pending.secret);
+ }
+});
 
 test('TOTP matches RFC 6238 SHA1 vectors and limits skew/replay',()=>{
  const secret=base32(Buffer.from('12345678901234567890'));

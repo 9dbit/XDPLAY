@@ -112,9 +112,9 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    let releaseMatch=path.match(/^\/api\/release-requests\/(rel_[\w-]+)\/(validate|approve|activate|reject|cancel)$/);
    if(releaseMatch&&method==='POST'){send(res,200,core.advanceRelease(releaseMatch[1],releaseMatch[2],session));return;}
    if(path==='/api/bootstrap'&&method==='GET'){send(res,200,{...core.bootstrap(session.role),identity:staff.identity(session)});return;}
-   if(path==='/api/download/openapi.json'&&method==='GET'){send(res,200,spec(),undefined,{'Content-Disposition':'attachment; filename="soft-tech-provider-openapi-v1.json"'});return;}
-   if(path==='/api/download/developer.html'&&method==='GET'){send(res,200,developerHTML(),'text/html; charset=utf-8',{'Content-Disposition':'attachment; filename="soft-tech-provider-api-v1.html"'});return;}
-   if(path==='/api/download/client.mjs'&&method==='GET'){send(res,200,signingExample,'text/javascript; charset=utf-8',{'Content-Disposition':'attachment; filename="soft-tech-client-example.mjs"'});return;}
+   if(path==='/api/download/openapi.json'&&method==='GET'){send(res,200,spec(),undefined,{'Content-Disposition':'attachment; filename="xdplay-provider-openapi-v1.json"'});return;}
+   if(path==='/api/download/developer.html'&&method==='GET'){send(res,200,developerHTML(),'text/html; charset=utf-8',{'Content-Disposition':'attachment; filename="xdplay-provider-api-v1.html"'});return;}
+   if(path==='/api/download/client.mjs'&&method==='GET'){send(res,200,signingExample,'text/javascript; charset=utf-8',{'Content-Disposition':'attachment; filename="xdplay-client-example.mjs"'});return;}
    if(path==='/api/operators'&&method==='POST'){admin(session);send(res,201,core.createOperator(json(await readBody(req)),actor(session)));return;}
    let policyMatch=path.match(/^\/api\/operators\/([\w-]+)\/games\/([\w-]+)\/mode$/);
    if(policyMatch&&method==='POST'){admin(session);const p=json(await readBody(req));if(Object.keys(p).some(k=>k!=='mode'))fail(422,'UNKNOWN_FIELD');send(res,200,core.setOperatorGameMode(policyMatch[1],policyMatch[2],p.mode,actor(session)));return;}
@@ -137,7 +137,7 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
 });
 server.requestTimeout=20000;server.headersTimeout=10000;
 server.listen(port,'0.0.0.0',()=>{
- console.log('Soft Tech Provider Core v1 listening on '+port);
+ console.log('XDPLAY Provider Core v1 listening on '+port);
  void core.refreshHealth().catch(()=>{});
  void prepareQualification();
  if(env.CORE_ACCEPTANCE_RUN){import('./test/acceptance.mjs').then(m=>m.runAcceptance(core,env.CORE_ACCEPTANCE_RUN)).catch(e=>console.error('acceptance.failed',e.message));}

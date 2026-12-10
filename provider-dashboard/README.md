@@ -1,4 +1,4 @@
-# Soft Tech Independent Provider Core v1
+# XDPLAY Independent Provider Core v1
 
 A real, operator-neutral sandbox control plane for UNO LUCK, MAHJONG WILD and SKYGATE 5000. The approved six-page dashboard design is retained. Runtime statistics come from the provider database, not hard-coded sample records.
 
@@ -34,7 +34,7 @@ Sandbox wallet grants configured free virtual opening credits once per operator/
 All transaction amounts use canonical integer strings. No cross-currency totals. Callback HTTPS hosts are DNS-resolved, validated against private/internal ranges, then pinned to prevent DNS rebinding. Redirects are forbidden. A timeout means an unknown result, never an automatic refund. Recovery queries transaction status before retrying the same transaction. Reversal and payout intents are mutually exclusive.
 
 ## Internal engine contract
-Existing native adapters use the server-only /api/v4/agency-game/{redeem,status,reserve,settle,void} compatibility surface. The path naming is retained for adapter stability, not an operator dependency. Keys are independently scoped to one game and are not interchangeable with operator API credentials. All requests go to Soft Tech Core; no other operator platform is required or changed.
+Existing native adapters use the server-only /api/v4/agency-game/{redeem,status,reserve,settle,void} compatibility surface. The path naming is retained for adapter stability, not an operator dependency. Keys are independently scoped to one game and are not interchangeable with operator API credentials. All requests go to XDPLAY Core; no other operator platform is required or changed.
 
 ## Durability and operations
 - One core instance and one instance per native engine; each has its own persistent volume.
