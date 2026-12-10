@@ -98,8 +98,20 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/backup-status'&&method==='GET'){admin(session);send(res,200,backupState);return;}
    if(path==='/api/release-control'&&method==='GET'){
     const mode=core.releaseMode();
-    const evidence=await releaseMaterials(), owner_legal=ownerLegalStatus(core);
+    const receipt=await releaseMaterials(), owner_legal=ownerLegalStatus(core);
+    const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery,legal:receipt.legal,complete:receipt.complete,verified_at:receipt.verified_at};
     send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,checks:{backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,external_wallet_certified:evidence.wallet,engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,legal_approval:owner_legal.approved,signed_legal_review:evidence.legal},message:'Production activation is locked until all independent release gates pass.'});return;
+   }
+   if(path==='/api/release-control/verify-signatures'&&method==='POST'){
+    requireStaff(core,session,'release:legal');
+    if(core.deploymentIdentity.environment!=='production')fail(409,'PRODUCTION_RELEASE_REQUIRED');
+    const receipt=await releaseMaterials({fresh:true});
+    const owner=requireStaff(core,session,'release:legal');
+    const check={status:receipt.status,ready:receipt.complete,report:receipt.owner_review || null};
+    core.audit('staff:'+owner.staff_id,'release.owner_signature_check',core.deploymentIdentity.deployment_id,{
+      status:check.status,bundle_sha256:check.report?.bundle_sha256 || null,source_commit:env.RAILWAY_GIT_COMMIT_SHA
+    });
+    send(res,200,check);return;
    }
    if(path==='/api/release-control'&&method==='POST'){
     admin(session);const data=json(await readBody(req));

@@ -33,14 +33,22 @@ test('console checks external operator and signed native restore scope against t
   XDPLAY_RELEASE_TARGET_FILE:targetFile,RAILWAY_GIT_COMMIT_SHA:f.target.source_commits.core,
   XDPLAY_CERTIFICATION_OPERATOR_ID:'external-company-wallet'};
  const core={env,deploymentIdentity:{deployment_id:f.target.deployment_id,environment:'production'}};
- const read=()=>releaseMaterialsReader(core)();
+ const reader=releaseMaterialsReader(core);
+ const read=()=>reader({fresh:true});
  json(path.join(f.root,'bundle.json'),f.bundle);
  let result=await read();assert.equal(result.wallet,true);assert.equal(result.recovery,false);
+ assert.equal(result.owner_review.required,20);
+ assert.equal(result.owner_review.gates.find(g=>g.name==='legal_signoff').key_id,'key-legal_approver');
+ assert.match(result.owner_review.bundle_sha256,/^[a-f0-9]{64}$/);
+ const firstDigest=result.owner_review.bundle_sha256;
  const index=f.bundle.attestations.findIndex(e=>e.payload.gate==='restore_drill'),original=f.bundle.attestations[index];
  f.bundle.attestations[index]=f.signed('engineering_reviewer',{...original.payload,classification:'native_volume_restore',
   recovered_engine_commits:Object.fromEntries(['uno','mahjong','skygate'].map(k=>[k,f.target.source_commits[k]]))});
  json(path.join(f.root,'bundle.json'),f.bundle);
  result=await read();assert.equal(result.recovery,true);assert.equal(result.complete,false);
+ assert.notEqual(result.owner_review.bundle_sha256,firstDigest);
+ assert.ok(result.owner_review.errors.some(error=>error.includes('EVIDENCE_SET')));
+ assert.equal(result.owner_review.gates.filter(g=>g.status==='PASS').length,20);
  env.XDPLAY_CERTIFICATION_OPERATOR_ID='different-wallet';
  assert.equal((await read()).wallet,false);
  env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);

@@ -5,12 +5,12 @@ const pending = status => ({status, wallet:false, recovery:false, legal:false, c
 // These receipts inform the staff dashboard. Keep verification off the request/ledger event loop.
 export function releaseMaterialsReader(core) {
   let running, recent, readAt = 0;
-  return async () => {
+  return async ({fresh=false}={}) => {
     const {env, deploymentIdentity} = core;
     if (deploymentIdentity.environment !== 'production' || !env.XDPLAY_RELEASE_EVIDENCE_DIR ||
       !env.XDPLAY_REVIEWER_REGISTRY_FILE || !env.XDPLAY_RELEASE_TARGET_FILE) return pending('not_configured');
     const now = Date.now();
-    if (recent && now >= readAt && now - readAt < 30000) return recent;
+    if (!fresh && recent && now >= readAt && now - readAt < 30000) return recent;
     if (running) return running;
     running = new Promise(resolve => {
       const worker = new Worker(new URL('./release-material-worker.mjs', import.meta.url), {env:{}, workerData:{

@@ -47,6 +47,7 @@ async function refreshRelease(){
     (legal.recorded_by?' · '+esc(legal.recorded_by)+' · '+esc(legal.reference)+' · '+esc(time(legal.recorded_at)):'')+'</p>'+
     '<p>Signed legal review: '+esc(d.evidence.legal?'verified':'pending')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
   if(canStaff('release:legal')){
+   c.insertAdjacentHTML('beforeend',btn('VERIFY RELEASE SIGNATURES','data-verify-signatures'));
    const action=legal.approved?'withdraw':'approve';
    c.insertAdjacentHTML('beforeend',btn(legal.approved?'WITHDRAW OWNER APPROVAL':'REVIEW LEGAL APPROVAL',
     'data-owner-legal="'+action+'" data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+'"'));
@@ -72,6 +73,21 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(b.dataset.page){page(b.dataset.page);return;}if(b.dataset.download){const file={html:'developer.html',json:'openapi.json',client:'client.mjs'}[b.dataset.download];location.href='/api/download/'+file;return;}
   if(b.hasAttribute('data-request-release')){const operators=state.data.operators.filter(o=>!o.internal&&o.status==='enabled');if(!operators.length)throw Error('Create an external operator first');const op=prompt('Operator ID:\\n'+operators.map(o=>o.id+' ('+o.name+')').join('\\n'),operators[0].id);if(!op)return;const o=operators.find(x=>x.id===op);if(!o)throw Error('Unknown operator');const game=prompt('Game ID:\\n'+o.games.join('\\n'),o.games[0]);if(!game)return;if(!o.games.includes(game))throw Error('Game not assigned');await post('/api/release-requests',{operator_id:op,game_id:game,mode:'preproduction'});await refreshRelease();notice('Release request submitted');return;}
   if(b.dataset.advanceRelease){if(!confirm(b.dataset.releaseAction.toUpperCase()+' this release request?'))return;await post('/api/release-requests/'+b.dataset.advanceRelease+'/'+b.dataset.releaseAction,{});await load();await refreshRelease();notice('Release request updated');return;}
+  if(b.hasAttribute('data-verify-signatures')){
+    b.disabled=true;
+    try{
+      const result=await post('/api/release-control/verify-signatures');
+      const report=result.report;
+      const missing=result.status==='not_configured'?'Configure the trusted reviewer registry, release target and signed evidence bundle in Core.':'Core could not verify the files against the deployed release.';
+      const summary=report?'<p>'+esc(report.gates.filter(g=>g.status==='PASS').length)+' of '+esc(report.required)+' signed checks passed.</p>'+
+        '<p>Core revision <code>'+esc(report.target.source_commits.core)+'</code></p><p>Evidence bundle SHA-256 <code>'+esc(report.bundle_sha256)+'</code></p>'+
+        (report.errors.length?'<p>'+esc(report.errors.join(', '))+'</p>':'')+
+        table(['Evidence','Signature check','Key or reason'],report.gates.map(g=>'<tr><td>'+esc(g.name.replaceAll('_',' '))+'</td><td>'+tag(g.status==='PASS'?'passed':'pending')+'</td><td>'+esc(g.key_id || g.reasons.join(', '))+'</td></tr>')):
+        '<p>'+esc(missing)+'</p>';
+      modal('<h2>Release signature verification</h2>'+summary);
+    }finally{b.disabled=false;}
+    return;
+  }
   if(b.dataset.ownerLegal){
     const action=b.dataset.ownerLegal;
     modal('<h2>'+esc(action==='approve'?'Approve legal review':'Withdraw legal approval')+'</h2>'+
