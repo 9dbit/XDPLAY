@@ -1,5 +1,5 @@
 'use strict';
-pages.inbox=()=>heading('APPROVAL <em>INBOX.</em>','Review evidence and sign provider release decisions.')+'<section class="panel" id="provider-signing">Loading provider release…</section><section class="panel" id="wallet-inbox">Loading reference wallet…</section><section class="panel" id="review-inbox">Loading requests…</section>';
+pages.inbox=()=>heading('APPROVAL <em>INBOX.</em>','Review evidence and sign provider release decisions.')+'<section class="panel" id="provider-signing">Loading provider release…</section><section class="panel" id="technical-inbox">Loading technical evidence…</section><section class="panel" id="wallet-inbox">Loading reference wallet…</section><section class="panel" id="review-inbox">Loading requests…</section>';
 function recoverySummary(r){
  const previous=JSON.parse(r.files['target-for-comparison.json']).source_commits;
  const scope=JSON.parse(r.files['drill-scope.json']);
@@ -11,7 +11,7 @@ function recoverySummary(r){
  return '<p>Core at drill <code>'+esc(previous.core)+'</code></p><p>Core under review <code>'+esc(r.target.core)+'</code></p>'+
   table(['Engine','Source revision','Restore','Reopen','Restored rows'],rows)+'<p>'+esc(scope.scope_limit)+'</p>';
 }
-async function refreshInbox(){await Promise.all([refreshRecoveryInbox(),refreshProviderSigning(),refreshWalletInbox()]);}
+async function refreshInbox(){await Promise.all([refreshRecoveryInbox(),refreshProviderSigning(),refreshWalletInbox(),refreshTechnicalInbox()]);}
 async function refreshRecoveryInbox(){
  const panel=$('review-inbox');if(!panel)return;
  const data=await request('/api/recovery-review'),r=data.review;
@@ -127,4 +127,72 @@ async function inboxPasskey(path,payload){
  const credential=payload.action==='register'?await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)}):
   await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});
  return post(path+'/confirm',{...payload,response:credential.toJSON()});
+}
+
+async function refreshTechnicalInbox(){
+ const panel=$('technical-inbox');
+ if(!panel)return;
+ const data=await request('/api/technical-inbox');
+ panel.innerHTML='<h2>Technical evidence</h2>';
+ if(!data.target){panel.insertAdjacentHTML('beforeend','<p>Waiting for current production engine and wallet identities.</p>');return;}
+ const pretty=k=>k.replaceAll('_',' ');
+ for(const item of data.rows){
+  const section=document.createElement('section');
+  section.innerHTML='<h3>'+esc(pretty(item.gate))+'</h3><p>'+esc(item.reviewer)+' · '+esc(item.current?(item.decision||'pending'):'expired or changed')+'</p>'+
+   '<details><summary>Target, timestamps and file hashes</summary><pre>'+esc(JSON.stringify(item.payload,null,2))+'</pre></details>'+
+   Object.entries(item.materials).map(([name,body])=>'<details><summary>'+esc(name.split('/').pop())+'</summary><pre>'+esc(body)+'</pre></details>').join('');
+  panel.append(section);
+  if(!item.mine||!item.current||item.decision)continue;
+  const confirmation=document.createElement('label');
+  const independent=['math_rng_review','security_review'].includes(item.gate);
+  confirmation.innerHTML='<input type="checkbox"> '+(independent?'I reviewed these files and am independent of the implementation and release requester.':'I reviewed the attached evidence and accept its findings for this revision.');
+  if(data.registered)section.append(confirmation);
+  for(const action of data.registered?['approve','retest']:['register']){
+   const b=document.createElement('button');b.className='btn-primary';
+   b.textContent={approve:'Approve evidence with passkey',retest:'Request a new test',register:'Register my passkey'}[action];section.append(b);
+   b.onclick=async()=>{b.disabled=true;try{
+    const body={id:item.id,action};
+    if(action==='approve'){
+     if(!confirmation.querySelector('input').checked)throw Error('Review the files and confirm your decision first.');
+     Object.assign(body,await technicalSignature(item.payload),{reviewed:true,independent});
+    }
+    await inboxPasskey('/api/technical-inbox',body);await refreshInbox();
+   }catch(e){notice(e.message);}finally{b.disabled=false;}};
+  }
+ }
+ if(!data.owner)return;
+ const form=document.createElement('form');
+ form.innerHTML='<h3>Assign a technical review</h3><label>Check<select name="gate">'+data.gates.map(g=>'<option value="'+esc(g)+'">'+esc(pretty(g))+'</option>').join('')+'</select></label>'+
+  '<label>Reviewer<select name="reviewer" required><option value="">Choose staff</option>'+data.reviewers.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.username)+'</option>').join('')+'</select></label>'+
+  '<p>Attach the target-bound observation and its original evidence. For load and restart, attach the native runner report. Load tests also need measured resource ceilings.</p><label>Evidence observed at (local time)<input type="datetime-local" step="0.001" name="at" required></label>'+
+  '<label><input type="checkbox" name="independent"> For an independent review, I verified that this reviewer is independent of the implementation and release requester.</label><label>Original evidence files<input name="files" required multiple type="file" accept=".json,.md,.txt,.tap,.csv,.log"></label><button class="btn-primary">Send review request</button>';
+ panel.append(form);
+ form.onsubmit=async e=>{e.preventDefault();const f=form.elements,b=form.querySelector('button');b.disabled=true;
+  try{
+   const gate=f.gate.value,row=data.rows.find(x=>x.gate===gate);
+   if(row&&!window.confirm('Replace this review and invalidate its previous decision?'))return;
+   const selected=Array.from(f.files.files);
+   if(selected.length>16 || selected.reduce((n,file)=>n+file.size,0)>1900000)throw Error('Select up to 16 text evidence files totalling less than 1.9 MB.');
+   const files=await Promise.all(selected.map(async file=>({name:file.name,content:await file.text()})));
+   await post('/api/technical-inbox',{gate,reviewer:f.reviewer.value,observed_at:new Date(f.at.value).toISOString(),target:data.target,independentReviewer:f.independent.checked,files,previous:row?.id??null});
+   await refreshInbox();
+  }catch(error){notice(error.message);}finally{b.disabled=false;}
+ };
+ for(const [field,label] of [['registry','Download reviewer registry'],['bundle','Download signed attestations'],['packet','Download evidence and passkey receipts']]){
+ const download=document.createElement('button');download.textContent=label;panel.append(download);
+ download.onclick=async()=>{try{
+  const packet=await request('/api/technical-inbox/export');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(field==='packet'?packet:packet[field],null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=({registry:'trusted-reviewers',bundle:'release-bundle',packet:'XDPLAY-review'}[field])+'-'+data.target.source_commits.core.slice(0,8)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(e){notice(e.message);}};
+ }
+}
+async function technicalSignature(payload){
+ // The server sent the payload in canonical key order. Each decision gets a non-exportable private key.
+ // The registered staff passkey authenticates the binding to its public key and exact signature.
+ const pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify']);
+ const bytes=new TextEncoder().encode('softtech.release.attestation.v1\n'+JSON.stringify(payload));
+ const signed=await crypto.subtle.sign('Ed25519',pair.privateKey,bytes);
+ const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+ return {signature:encode(signed),spki:encode(await crypto.subtle.exportKey('spki',pair.publicKey))};
 }

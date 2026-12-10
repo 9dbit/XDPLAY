@@ -110,9 +110,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     try{
       const result=await post('/api/release-control/verify-signatures');
       const report=result.report;
-      const missing=result.status==='not_configured'?'Configure the trusted reviewer registry, release target and signed evidence bundle in Core.':'Core could not verify the files against the deployed release.';
-      const summary=report?'<p>'+esc(report.gates.filter(g=>g.status==='PASS').length)+ ' of '+esc(report.required)+' combined provider and wallet evidence checks passed.</p>'+
-        '<p>Core revision <code>'+esc(report.target.source_commits.core)+'</code></p><p>Evidence bundle SHA-256 <code>'+esc(report.bundle_sha256)+'</code></p>'+
+      const missing=result.status==='not_configured'?'Assign technical evidence in Approval Inbox. The registry and signed bundle become available after the first reviewer approval. External signed files can also be configured in Core.':'Core could not verify the files against the deployed release.';
+      const summary=report?'<p>'+esc(report.gates.filter(g=>g.status==='PASS').length)+ ' of '+esc(report.required)+(report.method==='staff_technical_inbox'?' provider evidence checks passed.</p>':' combined provider and wallet evidence checks passed.</p>')+
+        '<p>Core revision <code>'+esc(report.target.source_commits.core)+'</code></p>'+(report.bundle_sha256?'<p>Evidence bundle SHA-256 <code>'+esc(report.bundle_sha256)+'</code></p>':'')+
         (report.provider?'<h3>Provider release review</h3><p>'+tag(report.provider.ready?'passed':'pending')+
          '</p><p>Provider approval SHA-256 <code>'+esc(report.provider.evidence_set_sha256)+'</code></p>'+
          (report.provider.pending.length?'<p>Pending checks · '+esc(report.provider.pending.join(', '))+'</p>':'')+

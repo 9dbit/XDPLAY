@@ -1,4 +1,5 @@
 import {requireStaff} from './staff-policy.mjs';
+import {createHash} from 'node:crypto';
 import {fail} from './security.mjs';
 import {staffPasskeyOptions,verifyStaffPasskey} from './staff-passkey.mjs';
 
@@ -8,6 +9,10 @@ export async function reviewPasskeyOptions(core,session,data,flow){
  const evidence=data.action==='register'?null:await flow.evidence();
  const {s,key,digest}=flow.context(core,session,data,evidence);
  const options=await staffPasskeyOptions(s,key,data.action);
+ if(flow.bindChallenge && data.action!=='register'){
+  const binding=createHash('sha256').update(JSON.stringify([flow.scope,data.action,data.id,digest])).digest();
+  options.challenge=Buffer.concat([Buffer.from(options.challenge,'base64url'),binding]).toString('base64url');
+ }
  flow.context(core,session,data,evidence);
  core.run('DELETE FROM staff_decision_challenges WHERE expires<=?',core.clock());
  core.run('INSERT OR REPLACE INTO staff_decision_challenges VALUES(?,?,?,?,?,?,?)',s.id_hash,options.challenge,flow.scope,data.id,data.action,digest,core.clock()+300000);

@@ -1,3 +1,4 @@
+import {assignTechnical,technicalOptions,technicalConfirm,technicalInbox,technicalTarget,technicalPacket,technicalProvider} from './lib/technical-review.mjs';
 import {walletReceipt,walletReviewTarget,walletReviewInbox,assignWalletReview,walletOptions,walletConfirm} from './lib/wallet-reference-review.mjs';
 import {assignProviderSigners,providerInbox,providerSigningReceipt,providerOptions,confirmProvider} from './lib/provider-signing.mjs';
 import {createServer} from 'node:http';
@@ -25,7 +26,17 @@ const staffScript = Buffer.concat([
 if((env.PANEL_ADMIN_PASSWORD||'').length<16||(env.PANEL_AUDITOR_PASSWORD||'').length<16)throw Error('Admin and auditor passwords must be configured');
 export const core=new Core({env});
 const staff=new StaffAuth(core);
-const releaseMaterials=releaseMaterialsReader(core);
+const fileMaterials=releaseMaterialsReader(core);
+async function releaseMaterials(options){
+ const receipt=await fileMaterials(options);
+ if(receipt.provider_ready || !core.get('SELECT 1 FROM provider_technical_reviews WHERE rollout=? LIMIT 1',env.RAILWAY_DEPLOYMENT_ID||''))return receipt;
+ const target=technicalTarget(core,await walletReviewTarget(core));
+ const provider=technicalProvider(core,target,options);
+ if(!provider)return receipt;
+ return {...receipt,provider_ready:provider.ready,owner_review:{...receipt.owner_review,target,method:'staff_technical_inbox',required:Object.keys(provider.gates).length,provider:{ready:provider.ready,evidence_set_sha256:provider.evidence_set_sha256,
+  pending:Object.keys(provider.gates).filter(g=>provider.gates[g].status!=='PASS'),errors:provider.approvals.errors},
+  gates:Object.entries(provider.gates).map(([name,g])=>({name,status:g.status,reasons:g.errors||[]})),errors:receipt.owner_review?.errors||[]}};
+}
 async function activeWalletReview(){
  if(!core.get("SELECT 1 FROM wallet_reference_reviews WHERE decision IS NOT NULL LIMIT 1"))return {target:null,receipt:null};
  const target=await walletReviewTarget(core);
@@ -54,7 +65,7 @@ const backupEnv={...env,CORE_DB_PATH:core.databasePath};
 const backupRunner=startOffsiteBackup({env:backupEnv,onStatus:status=>{const proof={...status,source_commit:env.RAILWAY_GIT_COMMIT_SHA||'local'};backupState={enabled:true,last:proof};console.log('provider.offsite_backup',JSON.stringify(proof));}});
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
 function send(res,status,data,type='application/json; charset=utf-8',extra={}){res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...extra});res.end(type.startsWith('application/json')?JSON.stringify(data):data);}
-async function readBody(req){if(!String(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON_REQUIRED');let size=0,chunks=[];for await(const c of req){size+=c.length;if(size>65536)fail(413,'BODY_TOO_LARGE');chunks.push(c);}return Buffer.concat(chunks).toString('utf8');}
+async function readBody(req,limit=65536){if(!String(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON_REQUIRED');let size=0,chunks=[];for await(const c of req){size+=c.length;if(size>limit)fail(413,'BODY_TOO_LARGE');chunks.push(c);}return Buffer.concat(chunks).toString('utf8');}
 function panelSession(req){const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('stp_session='))?.slice(12);if(!raw||raw.length>100)return null;const named=staff.session(raw);if(named)return named;if(core.deploymentIdentity.environment!=='sandbox'&&!staff.readiness().bootstrap_available)return null;return core.get('SELECT * FROM panel_sessions WHERE id_hash=? AND expires_at>?',sha(raw),Date.now());}
 function cookie(value,maxAge){const secure=env.NODE_ENV==='production';return `stp_session=${value}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${maxAge}${secure?'; Secure':''}`;}
 function originGuard(req){if(req.headers['sec-fetch-site']==='cross-site')fail(403,'INVALID_ORIGIN');if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin);}catch{fail(403,'INVALID_ORIGIN');}if(origin.host!==req.headers.host)fail(403,'INVALID_ORIGIN');}}
@@ -121,6 +132,21 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/staff/mfa/reset'&&method==='POST'){send(res,200,await staff.resetMfa(session,json(await readBody(req))),undefined,{'Set-Cookie':cookie('',0)});return;}
    const staffMatch=path.match(/^\/api\/staff\/(staff_[\w-]+)(?:\/(revoke|invite))?$/);
    if(staffMatch&&method==='POST'){send(res,200,staffMatch[2]==='revoke'?staff.revoke(session,staffMatch[1]):staffMatch[2]==='invite'?staff.reissueInvitation(session,staffMatch[1]):staff.update(session,staffMatch[1],json(await readBody(req))));return;}
+   if(path==='/api/technical-inbox' && method==='GET'){
+    requireStaff(core,session,'self:manage',{fresh:false});
+    send(res,200,technicalInbox(core,session,technicalTarget(core,await walletReviewTarget(core))));return;
+   }
+   if(path==='/api/technical-inbox/export' && method==='GET'){
+    requireStaff(core,session,'staff:manage');
+    const target=technicalTarget(core,await walletReviewTarget(core));if(!target)fail(409,'RELEASE_TARGET_UNAVAILABLE');
+    send(res,200,technicalPacket(core,target));return;
+   }
+   if(path==='/api/technical-inbox' && method==='POST'){
+    requireStaff(core,session,'staff:manage');const input=json(await readBody(req,2*1024*1024));
+    send(res,201,assignTechnical(core,session,input,technicalTarget(core,await walletReviewTarget(core))));return;
+   }
+   if(path==='/api/technical-inbox/options'&&method==='POST'){send(res,200,await technicalOptions(core,session,json(await readBody(req))));return;}
+   if(path==='/api/technical-inbox/confirm'&&method==='POST'){send(res,200,await technicalConfirm(core,session,json(await readBody(req))));return;}
    if(path==='/api/wallet-reference-review' && method==='GET'){
     requireStaff(core,session,'self:manage',{fresh:false});send(res,200,walletReviewInbox(core,session,await walletReviewTarget(core)));return;
    }

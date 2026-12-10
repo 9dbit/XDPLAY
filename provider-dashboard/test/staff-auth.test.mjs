@@ -312,3 +312,56 @@ test('wallet reference review requires all 17 deployed checks, a restart and mat
  assert.equal(walletReviewInbox(c,reviewer.session,target).review.id,id);
  assert.throws(()=>assignWalletReview(c,o.session,{reviewer:reviewer.id,previous:null,report},target),error('REVIEW_CHANGED'));
 });
+
+test('technical inbox requires a named reviewer passkey bound to the actual Ed25519 attestation and active target',async t=>{
+ const {technicalOptions,technicalConfirm,technicalInbox,assignTechnical,technicalPacket,technicalProvider,technicalTarget}=await import('../lib/technical-review.mjs');
+ const {attestationBytes,verifyEvidenceBundle}=await import('../lib/release-evidence.mjs');
+ const {generateKeyPairSync,sign}=await import('node:crypto');
+ const f=fixture(t,'production'),o=await owner(f),r=await member(f,o,'auditor'),other=await member(f,o,'auditor','second'),c=f.core;
+ c.isolation={ok:true};
+ Object.assign(c.env,{RAILWAY_GIT_COMMIT_SHA:'a'.repeat(40),RAILWAY_DEPLOYMENT_ID:'roll-1',XDPLAY_WALLET_QA_RUNNER_ID:'qa-runner',
+  CORE_ALLOWED_WALLET_ORIGINS:'https://wallet.example.test',CORE_ISOLATION_MANIFEST_JSON:JSON.stringify({environments:[
+   {environment:'production',origins:{wallet:'https://wallet.example.test'},services:{wallet:'wallet-prod'}},{environment:'preproduction',services:{wallet:'wallet-qa',core:'core-qa'}}]})});
+ t.mock.method(globalThis,'fetch',async()=>Response.json({ok:true,service:'xdplay-reference-wallet',source_commit:'f'.repeat(40),
+  identity:{environment:'production',deployment_id:'wallet-prod',core_audience:c.deploymentIdentity.deployment_id}}));
+ for(const game of ['uno-luck','mahjong-wild','skygate-5000']){
+  c.run("UPDATE games SET health='ok',health_json=?,checked_at=? WHERE id=?",JSON.stringify({source_commit:'e'.repeat(40),deployment_identity:{
+   environment:'production',game_id:game,core_deployment_id:c.deploymentIdentity.deployment_id,identity_bound:true,deployment_id:'prod-'+game}}),f.now(),game);
+ }
+ const wallet={service:c.deploymentIdentity.deployment_id,core:c.env.RAILWAY_GIT_COMMIT_SHA,rollout:'roll-1',wallet:'f'.repeat(40)};
+ const target=technicalTarget(c,wallet);
+ const draft={gate:'math_rng_review',independentReviewer:true,reviewer:r.id,previous:null,target,observed_at:new Date(f.now()-5000).toISOString(),files:[{name:'report.txt',content:'Local test material for math.'}]};
+ const note={classification:'provider_gate_observation',target,gate:draft.gate,observed_at:draft.observed_at,status:'PASS',finding:'Fixture confirms the example material.',evidence:[{name:'report.txt',sha256:sha(draft.files[0].content)}]};
+ draft.files.push({name:'observation.json',content:JSON.stringify(note)});
+ assert.throws(()=>assignTechnical(c,r.session,draft,target),error('STAFF_PERMISSION_DENIED'));
+ assert.throws(()=>assignTechnical(c,o.session,{...draft,target:{...target,environment:'sandbox'}},target),error('RELEASE_TARGET_MISMATCH'));
+ assert.throws(()=>assignTechnical(c,o.session,{...draft,gate:'wallet_external_operator'},target),error('TECHNICAL_EVIDENCE_REQUIRED'));
+ assert.throws(()=>assignTechnical(c,o.session,{...draft,gate:'load_1000'},target),error('PASSING_NATIVE_REPORT_REQUIRED'));
+ const {id}=assignTechnical(c,o.session,draft,target),device=await testPasskey(),register={id,action:'register'};
+ assert.equal(technicalInbox(c,other.session,target).rows.length,0);
+ await assert.rejects(technicalOptions(c,other.session,register),error('ASSIGNED_REVIEWER_REQUIRED'));
+ const opts=await technicalOptions(c,r.session,register);
+ await technicalConfirm(c,r.session,{...register,response:device.registration(opts.challenge)});
+ const payload=technicalInbox(c,r.session,target).rows[0].payload;
+ const make=()=>{const pair=generateKeyPairSync('ed25519');return {id,action:'approve',reviewed:true,independent:true,
+  spki:pair.publicKey.export({format:'der',type:'spki'}).toString('base64url'),signature:sign(null,attestationBytes(payload),pair.privateKey).toString('base64url')};};
+ const proposal=make();
+ assert.equal(attestationBytes(payload).toString(),'softtech.release.attestation.v1\n'+JSON.stringify(payload));
+ await assert.rejects(technicalOptions(c,r.session,{...proposal,independent:false}),error('REVIEW_CONFIRMATION_REQUIRED'));
+ const first=await technicalOptions(c,r.session,proposal);
+ await assert.rejects(technicalConfirm(c,r.session,{...make(),response:device.assertion(first.challenge,1)}),error('REVIEW_CHALLENGE_CHANGED'));
+ const second=await technicalOptions(c,r.session,proposal);
+ await technicalConfirm(c,r.session,{...proposal,response:device.assertion(second.challenge,1)});
+ const pack=technicalPacket(c,target);
+ assert.equal(pack.registry.keys.length,1);
+ const result=technicalProvider(c,target,{ownerOriginal:null,providerInboxReceipt:null,reviewReceipt:null,walletReviewReceipt:null});
+ assert.equal(result.ready,false);assert.equal(result.gates.math_rng_review.status,'PASS');
+ assert.equal(result.gates.legal_signoff.status,'BLOCKED');
+ const changed={...pack.materials,[payload.materials[0].path]:'Changed after decision'};
+ const bad=verifyEvidenceBundle(pack.bundle,{registry:pack.registry,expectedTarget:target,inboxMaterials:changed,now:f.now()});
+ assert.equal(bad.gates.math_rng_review.status,'BLOCKED');
+ await assert.rejects(technicalConfirm(c,r.session,{...proposal,response:device.assertion(second.challenge,1)}),error('REVIEW_CHALLENGE_CHANGED'));
+ c.run('UPDATE staff_users SET auth_version=auth_version+1 WHERE id=?',r.id);
+ assert.equal(technicalPacket(c,target).registry.keys.length,0);
+ c.env.RAILWAY_DEPLOYMENT_ID='new-rollout';assert.equal(technicalPacket(c,target).bundle.attestations.length,0);
+});
