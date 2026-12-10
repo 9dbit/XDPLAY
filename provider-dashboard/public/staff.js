@@ -21,12 +21,79 @@ function showStaffMfa(data){
  staffChallenge={challenge:data.challenge};
  modal('<h2>VERIFY YOUR AUTHENTICATOR</h2><p>Enter one unused code. A recovery code grants limited access to replace a lost authenticator.</p>'+staffForm('staff-login-mfa','<div class="control-group"><label>Verification method<select name="method"><option value="totp">Authenticator code</option><option value="recovery">One-time recovery code</option></select></label></div>'+staffInput('Code','code','text','autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="64"'),'VERIFY & SIGN IN'));
 }
-function showStaffEnrollment(data){
- staffChallenge={enrollment_token:data.enrollment_token};
- modal('<h2>SET UP YOUR AUTHENTICATOR</h2><p>Account: <strong>'+esc(data.username)+'</strong>. Add this setup key to your own authenticator app. Use a time-based code, 6 digits, 30 seconds. This setup expires in 10 minutes.</p><div class="staff-secret secret-output" aria-label="Authenticator setup key">'+esc(data.secret)+'</div><p>Your account becomes active only after you enter a valid code below. Closing this dialog leaves enrollment unfinished; sign in again to restart.</p>'+staffForm('staff-enrollment-confirm',staffInput('Authenticator code','code','text','inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"'),'CONFIRM ENROLLMENT'));
+function drawStaffQr(canvas, uri) {
+ const code = qrcode(0, 'M');
+ code.addData(uri, 'Byte');
+ code.make();
+ const cell = 8;
+ const margin = 4 * cell;
+ canvas.width = canvas.height = code.getModuleCount() * cell + 2 * margin;
+ const context = canvas.getContext('2d');
+ context.fillStyle = 'white';
+ context.fillRect(0, 0, canvas.width, canvas.height);
+ context.translate(margin, margin);
+ code.renderTo2dContext(context, cell);
 }
-function showStaffRecovery(codes){
- modal('<h2>SAVE YOUR RECOVERY CODES</h2><p>Each code works once. Keep these in a private password manager or another secure location. They are displayed only now and grant limited recovery access, never release approval.</p><pre class="doc-code secret-output">'+esc(codes.join('\n'))+'</pre>'+btn('SAVED SECURELY / CLOSE','data-close-dialog',true));
+
+function bindCodeCopy(button, output, status) {
+ button.addEventListener('click', async () => {
+  try {
+   await navigator.clipboard.writeText(output.textContent);
+   status.textContent = 'Copied to clipboard.';
+  } catch {
+   const range = document.createRange();
+   range.selectNodeContents(output);
+   const selection = window.getSelection();
+   selection.removeAllRanges();
+   selection.addRange(range);
+   status.textContent = 'Text selected. Use your device’s Copy command.';
+  }
+ });
+}
+
+function showStaffEnrollment(data) {
+ staffChallenge = {enrollment_token: data.enrollment_token};
+ modal('<h2>SET UP YOUR AUTHENTICATOR</h2><p>Scan this QR code with your authenticator app for <strong>' + esc(data.username) + '</strong>, or enter the setup key manually.</p>' +
+  '<canvas id="staff-qr" class="staff-qr" role="img" aria-label="Authenticator enrollment QR code"></canvas>' +
+  '<p>Setup key</p><code id="staff-setup-key" class="staff-secret secret-output">' + esc(data.secret) + '</code>' +
+  '<div class="staff-code-actions">' + btn('DOWNLOAD QR (PNG)', 'id="staff-qr-download"') + btn('COPY SETUP KEY', 'id="staff-key-copy"') + '</div>' +
+  '<p id="staff-code-status" role="status"></p><p>Keep the QR image and setup key private. Both can generate your sign-in codes.</p>' +
+  '<p>Enter the 6-digit code from your app within 10 minutes to finish setup.</p>' +
+  staffForm('staff-enrollment-confirm', staffInput('Authenticator code','code','text','inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"'), 'CONFIRM ENROLLMENT'));
+ const canvas = $('staff-qr'), download = $('staff-qr-download'), status = $('staff-code-status');
+ bindCodeCopy($('staff-key-copy'), $('staff-setup-key'), status);
+ try {
+  drawStaffQr(canvas, data.otpauth_uri);
+ } catch {
+  canvas.hidden = true;
+  download.hidden = true;
+  status.textContent = 'Use the setup key to add this account manually.';
+  return;
+ }
+ download.addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'xdplay-authenticator.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+ });
+}
+
+function showStaffRecovery(codes) {
+ modal('<h2>SAVE YOUR RECOVERY CODES</h2><p>Keep these single-use codes in your private password manager. They are displayed only now and grant limited recovery access.</p>' +
+  '<pre id="staff-recovery-list" class="doc-code secret-output">' + esc(codes.join('\n')) + '</pre>' +
+  '<div class="staff-code-actions">' + btn('COPY CODES', 'id="staff-recovery-copy"') +
+  btn('DOWNLOAD CODES (TXT)', 'id="staff-recovery-download"') + '</div><p id="staff-code-status" role="status"></p>' +
+  btn('SAVED SECURELY / CLOSE','data-close-dialog',true));
+ const output = $('staff-recovery-list');
+ bindCodeCopy($('staff-recovery-copy'), output, $('staff-code-status'));
+ $('staff-recovery-download').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'xdplay-recovery-codes.txt';
+  const url = URL.createObjectURL(new Blob([output.textContent + '\n'], {type:'text/plain;charset=utf-8'}));
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+ });
 }
 function showStaffInvitation(data){
  modal('<h2>STAFF INVITATION</h2><p>For <strong>'+esc(data.staff.display_name)+'</strong> ('+esc(data.staff.username)+'). Give this one-time token directly to that person through your approved private channel. The recipient chooses their own password and enrolls their own authenticator.</p><pre class="doc-code secret-output">'+esc(data.activation_token)+'</pre><p>Expires: '+esc(time(data.expires_at))+'. Use ACTIVATE STAFF INVITATION on the sign-in page. Issuing another invitation revokes this one.</p>'+btn('SAVED / CLOSE','data-close-dialog',true));
