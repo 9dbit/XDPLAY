@@ -114,3 +114,20 @@ CREATE TABLE IF NOT EXISTS review_challenges(
  session TEXT PRIMARY KEY, value TEXT NOT NULL UNIQUE, purpose TEXT NOT NULL, review_id TEXT NOT NULL REFERENCES recovery_reviews(id),
  digest TEXT NOT NULL, expires INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS provider_signing_requests(
+ id TEXT PRIMARY KEY, target TEXT NOT NULL,
+ requester TEXT NOT NULL REFERENCES staff_users(id), approver TEXT NOT NULL REFERENCES staff_users(id),
+ requester_version INTEGER NOT NULL, approver_version INTEGER NOT NULL,
+ request_json TEXT, approval_json TEXT, created INTEGER NOT NULL, CHECK(requester<>approver)
+);
+CREATE TABLE IF NOT EXISTS staff_decision_challenges(
+ session TEXT PRIMARY KEY, challenge TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, request_id TEXT NOT NULL,
+ action TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wallet_reference_reviews(
+ id TEXT PRIMARY KEY, target TEXT NOT NULL, requester TEXT NOT NULL REFERENCES staff_users(id),
+ reviewer TEXT NOT NULL REFERENCES staff_users(id), requester_version INTEGER NOT NULL, reviewer_version INTEGER NOT NULL,
+ report TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, decision TEXT, created INTEGER NOT NULL
+);

@@ -98,6 +98,16 @@ test('provider release signatures bind the Owner receipt and native restores ind
   [['request','release_requester'],['approve','release_approver']].map(([action,role])=>
    [action,f.signed(role,{...f.bundle.release_approvals[action].payload,gate:'provider_go_live_'+action,evidence_set_sha256:hash})]));
  assert.equal(check().provider_release.ready,true);
+ const inbox={id:'test',current:true,requester:'staff-a',approver:'staff-b',request:{at:f.now-500,digest:hash},
+  approval:{at:f.now,prior:f.now-500,digest:hash}};
+ const byInbox=receipt=>verifyEvidenceBundle(f.bundle,{registry:f.registry,evidenceRoot:f.root,expectedTarget:f.target,
+  now:f.now,ownerOriginal:original,providerInboxReceipt:receipt}).provider_release.ready;
+ assert.equal(byInbox(inbox),true);
+ assert.equal(byInbox({...inbox,requester:inbox.approver}),false);
+ assert.equal(byInbox({...inbox,current:false}),false);
+ assert.equal(byInbox({...inbox,approval:null}),false);
+ assert.equal(byInbox({...inbox,request:{at:f.now-86400000,digest:hash}}),false);
+ assert.equal(byInbox({...inbox,approval:{...inbox.approval,digest:'different'}}),false);
  assert.equal(check().ready,false);
  assert.deepEqual(check().operator_wallet_ids,[]);
  f.bundle.attestations.unshift(wallet);
