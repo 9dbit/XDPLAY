@@ -53,17 +53,18 @@ async function refreshRelease(){
  c.insertAdjacentHTML('beforeend','<p>'+tag(d.provider_release_ready?'passed':'pending')+' Signed provider release review</p>');
  if(d.owner_legal?.available){
   const legal=d.owner_legal;
-  c.insertAdjacentHTML('beforeend','<h3>Owner legal approval</h3><p>'+esc(legal.approved?'Approved':'Awaiting approval')+
-    (legal.recorded_by?' · '+esc(legal.recorded_by)+' · '+esc(legal.reference)+' · '+esc(time(legal.recorded_at)):'')+'</p>'+
-    '<p>'+esc(legal.signed_original?'Signed hard copy verified by '+legal.signed_original.verified_by+' · '+time(legal.signed_original.verified_at):'Signed hard copy awaiting Owner verification')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
+  c.insertAdjacentHTML('beforeend','<h3>Owner legal approval for this release</h3><p>'+esc(legal.approved?'Approved':'Awaiting approval')+
+    (legal.approved?' · '+esc(legal.recorded_by)+' · '+esc(legal.reference)+' · '+esc(time(legal.recorded_at)):'')+'</p>'+
+    '<p>'+esc(legal.signed_original?'Signed hard copy '+legal.signed_original.reference+' verified by '+legal.signed_original.verified_by+' · '+time(legal.signed_original.verified_at):'Signed hard copy awaiting Owner verification')+'. Active MFA staff: '+esc(d.staff_readiness.active_mfa_staff)+'.</p>');
   if(canStaff('release:legal')){
    if(!legal.signed_original)c.insertAdjacentHTML('beforeend',btn('VERIFY SIGNED HARD COPY',
     'data-hard-copy data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+
     '" data-approved="'+String(legal.approved)+'" data-reference="'+esc(legal.approved?legal.reference:'')+'"',true));
    c.insertAdjacentHTML('beforeend',btn('CHECK TECHNICAL EVIDENCE','data-verify-signatures'));
-   const action=legal.approved?'withdraw':'approve';
-   c.insertAdjacentHTML('beforeend',btn(legal.approved?'WITHDRAW OWNER APPROVAL':'REVIEW LEGAL APPROVAL',
-    'data-owner-legal="'+action+'" data-target="'+esc(legal.target)+'" data-previous="'+esc(legal.decision_id||'')+'"'));
+   const legalButton=(label,action)=>btn(label,'data-owner-legal="'+action+'" data-target="'+esc(legal.target)+
+    '" data-reference="'+esc(legal.signed_original?.reference||legal.reference||'')+'" data-previous="'+esc(legal.decision_id||'')+'"');
+   if(!legal.approved)c.insertAdjacentHTML('beforeend',legalButton('REVIEW LEGAL APPROVAL','approve'));
+   if(legal.approved||legal.signed_original)c.insertAdjacentHTML('beforeend',legalButton('WITHDRAW OWNER APPROVAL','withdraw'));
   }
  }
  const el=$('release-requests');if(!el)return;
@@ -134,8 +135,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     const action=b.dataset.ownerLegal;
     modal('<h2>'+esc(action==='approve'?'Approve legal review':'Withdraw legal approval')+'</h2>'+
       '<p>Production Core release <code>'+esc(b.dataset.target)+'</code></p>'+
-      '<form id="owner-legal-form"><label>Legal review record ID<input name="reference" required minlength="3" maxlength="128" autocomplete="off"></label>'+
-      '<label><input type="checkbox" required> '+esc(action==='approve'?'I reviewed the legal record and approve this release as Owner.':'I withdraw the Owner approval for this release.')+'</label>'+
+      '<form id="owner-legal-form"><label>Legal review record ID<input name="reference" required minlength="3" maxlength="128" value="'+esc(b.dataset.reference||'')+'" autocomplete="off"></label>'+
+      '<label><input type="checkbox" required> '+esc(action==='approve'?'I reviewed the legal record and approve this release as Owner.':'I withdraw the legal approval and any verification for this archived copy.')+'</label>'+
       '<button type="submit" class="btn-primary">RECORD DECISION</button></form>');
     const form=$('owner-legal-form');
     form.addEventListener('submit',async event=>{

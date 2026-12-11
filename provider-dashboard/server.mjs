@@ -281,6 +281,10 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
 server.requestTimeout=20000;server.headersTimeout=10000;
 server.listen(port,'0.0.0.0',()=>{
  console.log('XDPLAY Provider Core v1 listening on '+port);
+ if(core.deploymentIdentity.environment==='production'){
+  const legal=ownerLegalStatus(core);
+  console.log('provider.archived_document',JSON.stringify({verified:Boolean(legal.signed_original),source_commit:env.RAILWAY_GIT_COMMIT_SHA}));
+ }
  void core.refreshHealth().catch(()=>{});
  void prepareQualification();
  if(env.CORE_ACCEPTANCE_RUN){import('./test/acceptance.mjs').then(m=>m.runAcceptance(core,env.CORE_ACCEPTANCE_RUN)).catch(e=>console.error('acceptance.failed',e.message));}

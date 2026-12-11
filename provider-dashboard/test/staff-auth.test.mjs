@@ -181,12 +181,37 @@ test('only an Owner with fresh MFA can verify a signed original in company custo
  f.restart();
  assert.equal(ownerLegalStatus(f.core).signed_original.verification_id,reapproved.signed_original.verification_id);
  f.env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
- assert.equal(ownerLegalStatus(f.core).signed_original,null);
- f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ const afterDeploy=ownerLegalStatus(f.core);
+ assert.equal(afterDeploy.approved,false);
+ assert.deepEqual(afterDeploy.signed_original,reapproved.signed_original);
+ assert.equal(afterDeploy.signed_original.target,first.target);
+ const releaseApproval=recordOwnerLegal(f.core,a.session,{decision:'approve',reference:verify.reference,
+  target:afterDeploy.target,previous_decision:afterDeploy.decision_id});
+ assert.equal(releaseApproval.approved,true);
+ assert.deepEqual(releaseApproval.signed_original,reapproved.signed_original);
  f.tick(11*60000);
  assert.throws(()=>recordOwnerLegal(f.core,a.session,existing),error('MFA_STEP_UP_REQUIRED'));
  f.tick(720*3600000);
+ f.restart();
+ assert.deepEqual(ownerLegalStatus(f.core).signed_original,reapproved.signed_original);
+});
+
+test('changing or withdrawing an archive reference invalidates the original across redeploy and rollback',async t=>{
+ const f=fixture(t,'production'),a=await owner(f);
+ const write=(decision,reference)=>{const {target,decision_id}=ownerLegalStatus(f.core);
+  return recordOwnerLegal(f.core,a.session,{target,previous_decision:decision_id,decision,reference,original_inspected:true,approve_release:true});};
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
+ const first=write('verify_original','ARCHIVE-001').signed_original;
+ f.env.RAILWAY_GIT_COMMIT_SHA='b'.repeat(40);
+ assert.equal(write('withdraw','ARCHIVE-001').signed_original,null);
+ f.env.RAILWAY_GIT_COMMIT_SHA='a'.repeat(40);
  assert.equal(ownerLegalStatus(f.core).signed_original,null);
+ const second=write('verify_original','ARCHIVE-002').signed_original;
+ assert.notEqual(second.verification_id,first.verification_id);
+ f.env.RAILWAY_GIT_COMMIT_SHA='c'.repeat(40);
+ assert.equal(write('approve','ARCHIVE-003').signed_original,null);
+ f.env.RAILWAY_GIT_COMMIT_SHA='d'.repeat(40);
+ assert.equal(write('approve','ARCHIVE-002').signed_original,null);
 });
 
 async function testPasskey(){
