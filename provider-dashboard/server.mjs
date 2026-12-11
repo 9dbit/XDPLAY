@@ -1,4 +1,5 @@
 import {assignTechnical,technicalOptions,technicalConfirm,technicalInbox,technicalTarget,technicalPacket,technicalProvider} from './lib/technical-review.mjs';
+import {providerActivationTarget} from './lib/provider-activation.mjs';
 import {walletReceipt,walletReviewTarget,walletReviewInbox,assignWalletReview,walletOptions,walletConfirm} from './lib/wallet-reference-review.mjs';
 import {assignProviderSigners,providerInbox,providerSigningReceipt,providerOptions,confirmProvider} from './lib/provider-signing.mjs';
 import {createServer} from 'node:http';
@@ -52,6 +53,29 @@ async function currentProviderEvidence(){
     JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)))fail(409,'REVIEW_CHANGED');
  return receipt.owner_review?.provider??null;
 }
+async function providerReleaseState(){
+ const owner_legal=ownerLegalStatus(core);
+ const reviewReceipt=recoveryReceipt(core);
+ const providerInboxReceipt=providerSigningReceipt(core),wallet=await activeWalletReview();
+ const receipt=await releaseMaterials({fresh:true,walletReviewReceipt:wallet.receipt,providerInboxReceipt,reviewReceipt,ownerOriginal:owner_legal.signed_original || null});
+ if((walletReceipt(core,wallet.target)?.id??null)!==(wallet.receipt?.id??null) || JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)) || (recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
+ const currentLegal=ownerLegalStatus(core);
+ if(currentLegal.decision_id!==owner_legal.decision_id || currentLegal.signed_original?.verification_id!==owner_legal.signed_original?.verification_id)fail(409,'LEGAL_DECISION_CHANGED');
+ const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery || Boolean(reviewReceipt),legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
+ const provider_checks={
+   backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,
+   engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,
+   legal_approval:owner_legal.approved,signed_legal_review:Boolean(owner_legal.signed_original),
+   wallet_reference_verified:Boolean(wallet.receipt)||receipt.provider_wallet_reference === true
+ };
+ const target=providerActivationTarget({
+  environment:core.deploymentIdentity.environment, deployment:core.deploymentIdentity.deployment_id,
+  rollout:env.RAILWAY_DEPLOYMENT_ID, revision:env.RAILWAY_GIT_COMMIT_SHA,
+  checks:provider_checks, receipt, legal:owner_legal, signers:providerInboxReceipt
+ });
+ const active=Boolean(target) && core.get("SELECT value FROM meta WHERE key='active_provider_release'")?.value===target;
+ return {owner_legal,receipt,evidence,provider_checks,target,active};
+}
 const processBootId=random(16);
 let qualificationState={enabled:env.CORE_QUALIFICATION_ENABLED==='true',ready:false},qualificationTimer;
 async function prepareQualification(){
@@ -93,6 +117,12 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
   if(path.startsWith('/v1/')){
    const raw=method==='POST'?await readBody(req):'';const p=core.authenticate({method,path:u.pathname+u.search,body:raw,headers:req.headers});const op=p.operator;
    const data=raw?json(raw):{};
+   if(path==='/v1/provider-release'&&method==='GET'){
+    core.requireScope(p,'games:read');core.ensureOperatorEnabled(op);
+    const recorded=core.get("SELECT 1 FROM meta WHERE key='active_provider_release'");
+    const live=Boolean(recorded) && (await providerReleaseState()).active;
+    send(res,200,{provider_production_enabled:live,revision:env.RAILWAY_GIT_COMMIT_SHA||null});return;
+   }
    if(path==='/v1/games'&&method==='GET'){core.requireScope(p,'games:read');core.ensureOperatorEnabled(op);send(res,200,{games:core.games(op)});return;}
    if(path==='/v1/game-launches'&&method==='POST'){core.requireScope(p,'sessions:write');if(Object.keys(data).some(k=>!['game_id','player_ref','currency','return_url'].includes(k)))fail(422,'UNKNOWN_FIELD');send(res,200,core.createLaunch(op,data,req.headers['idempotency-key'],'operator:'+op.id));return;}
    let m=path.match(/^\/v1\/sessions\/(ss_[\w-]+)(\/revoke)?$/);
@@ -169,25 +199,14 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/backup-status'&&method==='GET'){admin(session);send(res,200,backupState);return;}
    if(path==='/api/release-control'&&method==='GET'){
     const mode=core.releaseMode();
-    const owner_legal=ownerLegalStatus(core);
-    const reviewReceipt=recoveryReceipt(core);
-    const providerInboxReceipt=providerSigningReceipt(core),wallet=await activeWalletReview();
-    const receipt=await releaseMaterials({walletReviewReceipt:wallet.receipt,providerInboxReceipt,reviewReceipt,ownerOriginal:owner_legal.signed_original || null});
-    if((walletReceipt(core,wallet.target)?.id??null)!==(wallet.receipt?.id??null) || JSON.stringify(providerInboxReceipt)!==JSON.stringify(providerSigningReceipt(core)) || (recoveryReceipt(core)?.review_id || null)!==(reviewReceipt?.review_id || null))fail(409,'REVIEW_CHANGED');
-    const evidence={status:receipt.status,wallet:receipt.wallet,recovery:receipt.recovery || Boolean(reviewReceipt),legal:Boolean(owner_legal.signed_original),complete:receipt.complete,verified_at:receipt.verified_at};
-    const provider_checks={
-      backup_verified:backupReadiness(backupState,{env}).ok,environment_isolation:core.isolation.ok,
-      engine_volume_recovery:evidence.recovery,mfa_enabled:staff.readiness().distinct_approvers_available,
-      legal_approval:owner_legal.approved,signed_legal_review:Boolean(owner_legal.signed_original),
-      wallet_reference_verified:Boolean(wallet.receipt)||receipt.provider_wallet_reference === true
-    };
+    const {owner_legal,receipt,evidence,provider_checks,target,active}=await providerReleaseState();
     const {wallet_reference_verified,...legacyChecks}=provider_checks;
     const walletReceipts=receipt.operator_wallet_profiles || [];
     const certifiedOperators=walletReceipts.length ? certifiedWalletProfiles(core.all(
       `SELECT o.id,o.environment,o.wallet_url,o.currency,o.scale,COALESCE(p.version,1) AS wallet_protocol_version
        FROM operators o LEFT JOIN operator_wallet_protocol p ON p.operator_id=o.id
        WHERE o.internal=0 AND o.environment=? AND o.wallet_mode='seamless'`,core.deploymentIdentity.environment),walletReceipts) : [];
-    send(res,200,{mode,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,
+    send(res,200,{mode,provider_activation_target:target,provider_production_enabled:active,production_enabled:false,deployment_identity:core.deploymentIdentity,isolation_readiness:core.isolation,qualification:qualificationState,credits:'virtual_nonredeemable',backup:backupState,backup_readiness:backupReadiness(backupState,{env}),staff_readiness:staff.readiness(),evidence,owner_legal,
       checks:{...legacyChecks,external_wallet_certified:evidence.wallet},
       provider_checks,provider_release_ready:receipt.provider_ready === true,
       certified_operator_ids:certifiedOperators,message:'Production requires independent release approval.'});return;
@@ -211,12 +230,24 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
    if(path==='/api/release-control'&&method==='POST'){
     admin(session);const data=json(await readBody(req));
     if(data.action==='owner_legal'){send(res,200,recordOwnerLegal(core,session,data));return;}
+    if(data.action==='activate_provider'){
+     requireStaff(core,session,'release:activate');
+     if(data.confirmation!=='CONFIRM PROVIDER PRODUCTION')fail(422,'CONFIRMATION_REQUIRED');
+     const {target,active}=await providerReleaseState();
+     const signer=requireStaff(core,session,'release:activate');
+     if(!target || target!==data.target)fail(409,'CURRENT_RELEASE_EVIDENCE_REQUIRED');
+     if(!active)core.transaction(()=>{
+      core.run("INSERT INTO meta(key,value) VALUES('active_provider_release',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",target);
+      core.audit('staff:'+signer.staff_id,'provider.production_activated',core.deploymentIdentity.deployment_id,{target,rollout:env.RAILWAY_DEPLOYMENT_ID});
+     });
+     send(res,200,{provider_production_enabled:true,target});return;
+    }
     if(!['sandbox','preproduction'].includes(data.mode))fail(409,'PRODUCTION_LOCKED');
     if(data.confirmation!=='CONFIRM '+data.mode.toUpperCase())fail(422,'CONFIRMATION_REQUIRED');
     const old=core.get('SELECT value FROM meta WHERE key=?','release_mode')?.value||'sandbox';
     if(data.mode==='preproduction'&&!backupReadiness(backupState,{env}).ok)fail(409,'BACKUP_NOT_VERIFIED');
-    if(data.mode==='preproduction')requireStaff(core,session,'release:activate');
-    core.transaction(()=>{core.run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','release_mode',data.mode);core.audit(actor(session),'release.mode_changed','provider',{from:old,to:data.mode,credits:'virtual_nonredeemable'});});
+    if(data.mode==='preproduction'||core.get("SELECT 1 FROM meta WHERE key='active_provider_release'"))requireStaff(core,session,'release:activate');
+    core.transaction(()=>{core.run("DELETE FROM meta WHERE key='active_provider_release'");core.run('INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','release_mode',data.mode);core.audit(actor(session),'release.mode_changed','provider',{from:old,to:data.mode,credits:'virtual_nonredeemable'});});
     send(res,200,{mode:data.mode,production_enabled:false});return;
    }
    if(path==='/api/release-requests'&&method==='GET'){send(res,200,{requests:core.releaseRequests()});return;}
