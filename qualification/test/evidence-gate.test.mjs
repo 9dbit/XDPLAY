@@ -74,6 +74,13 @@ test('production legal gate takes the Owner audit receipt and final approvals bi
  assert.equal(check({...original,verification_id:'verification-two'}).ready,false);
  assert.equal(check({...original,target:'wrong-release'}).gates.legal_signoff.status,'BLOCKED');
  assert.equal(check({...original,verified_at:f.now-721*3600000}).gates.legal_signoff.status,'BLOCKED');
+ const archived={...original,reference:'ARCHIVE-001',scope:'archive_document',service_id:f.target.deployment_id,
+  target:f.target.deployment_id+'/'+'b'.repeat(40),verified_at:f.now-1000*3600000};
+ assert.equal(check(archived).gates.legal_signoff.status,'PASS');
+ assert.equal(check({...archived,service_id:'another-service'}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check({...archived,target:'another-service/'+'b'.repeat(40)}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check({...archived,verified_at:f.now+1}).gates.legal_signoff.status,'BLOCKED');
+ assert.equal(check({...archived,reference:''}).gates.legal_signoff.status,'BLOCKED');
  assert.equal(check(null).ready,false);
 });
 

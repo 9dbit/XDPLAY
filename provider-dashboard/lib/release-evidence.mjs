@@ -79,10 +79,17 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,inboxMaterial
  };
  for(const [gate,required]of Object.entries(GATE_REQUIREMENTS)){
   if(gate==='legal_signoff' && ownerOriginal!==undefined){
-   const current=ownerOriginal && ownerOriginal.method==='signed_hard_copy' &&
-    ownerOriginal.target===expectedTarget.deployment_id+'/'+expectedTarget.source_commits.core &&
-    Number.isSafeInteger(ownerOriginal.verified_at) && ownerOriginal.verified_at<=now &&
-    now-ownerOriginal.verified_at<required.max_age_hours*3600000 &&
+   const prefix=expectedTarget.deployment_id+'/';
+   const documentBound=ownerOriginal?.scope==='archive_document' &&
+    ownerOriginal.service_id===expectedTarget.deployment_id && typeof ownerOriginal.reference==='string' &&
+    /^[A-Za-z0-9][A-Za-z0-9_.:/-]{2,127}$/.test(ownerOriginal.reference) &&
+    typeof ownerOriginal.target==='string' && ownerOriginal.target.startsWith(prefix) &&
+    /^[a-f0-9]{40}$/.test(ownerOriginal.target.slice(prefix.length));
+   const legacyCurrent=ownerOriginal && ownerOriginal.scope===undefined &&
+    ownerOriginal.target===prefix+expectedTarget.source_commits.core &&
+    now-ownerOriginal.verified_at<required.max_age_hours*3600000;
+   const current=ownerOriginal && ownerOriginal.method==='signed_hard_copy' && (documentBound||legacyCurrent) &&
+    Number.isSafeInteger(ownerOriginal.verified_at) && ownerOriginal.verified_at>0 && ownerOriginal.verified_at<=now &&
     typeof ownerOriginal.verification_id==='string' && ownerOriginal.verification_id.length>0 &&
     typeof ownerOriginal.decision_id==='string' && ownerOriginal.decision_id.length>0;
    result.gates[gate]=current?{status:'PASS',verified_at:new Date(ownerOriginal.verified_at).toISOString(),method:'signed_hard_copy'}:
