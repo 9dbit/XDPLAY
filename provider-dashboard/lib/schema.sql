@@ -131,3 +131,10 @@ CREATE TABLE IF NOT EXISTS wallet_reference_reviews(
  reviewer TEXT NOT NULL REFERENCES staff_users(id), requester_version INTEGER NOT NULL, reviewer_version INTEGER NOT NULL,
  report TEXT NOT NULL, digest TEXT NOT NULL, expires INTEGER NOT NULL, decision TEXT, created INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS provider_technical_reviews(
+ id TEXT PRIMARY KEY, gate TEXT NOT NULL, owner TEXT NOT NULL REFERENCES staff_users(id), owner_version INTEGER NOT NULL,
+ reviewer TEXT NOT NULL REFERENCES staff_users(id), reviewer_version INTEGER NOT NULL, rollout TEXT NOT NULL,
+ payload TEXT NOT NULL, materials TEXT NOT NULL, expires INTEGER NOT NULL, decision TEXT, created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS technical_by_gate ON provider_technical_reviews(rollout,gate,created);

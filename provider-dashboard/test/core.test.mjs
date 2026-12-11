@@ -19,7 +19,7 @@ function redeem(c,l,game=ids[0]){return c.redeem({game},{token:token(l),request_
 const code=expected=>e=>e.code===expected;
 function headers(secret,domain,method,path,body='',key='test-key',ts){const s=signer(secret,domain,method,path,body,ts);const prefix=domain==='agency.v1'?'x-agency-':'x-softtech-';return {[prefix+'key']:key,[prefix+'timestamp']:s.timestamp,[prefix+'nonce']:s.nonce,[prefix+'signature']:s.signature};}
 
-test('clean core has three genuine catalogue entries and zero fabricated activity',t=>{const f=fixture(t),d=f.core.bootstrap('admin');assert.equal(d.games.length,3);assert.deepEqual(d.rounds,[]);assert.equal(d.summary.rounds,0);assert.equal(d.summary.operators,0);assert.equal(d.transactions.length,0);assert.ok(d.games.every(g=>g.cover.startsWith('https://soft-tech-web-production.')&&!g.adapter_verified));});
+test('clean core has three genuine catalogue entries and zero fabricated activity',t=>{const f=fixture(t),d=f.core.bootstrap('admin');assert.equal(d.games.length,3);assert.deepEqual(d.rounds,[]);assert.equal(d.summary.rounds,0);assert.equal(d.summary.operators,0);assert.equal(d.transactions.length,0);assert.ok(d.games.every(g=>g.cover.startsWith('https://xd-play.com/api/catalog-art/')&&!g.adapter_verified));});
 test('legacy internal operator display names use XDPLAY while customer names are preserved',t=>{
  const f=fixture(t),internal=f.core.internalOperator();
  assert.equal(internal.name,'XDPLAY Internal QA');

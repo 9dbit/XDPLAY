@@ -51,12 +51,12 @@ export function certifiedWalletProfiles(profiles, receipts) {
  const hashes = new Set(receipts.map(receipt=>receipt.operator_id + '/' + receipt.wallet_profile_sha256));
  return profiles.filter(profile=>hashes.has(profile.id + '/' + walletProfileDigest(profile))).map(profile=>profile.id);
 }
-export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarget,ownerOriginal,reviewReceipt,providerInboxReceipt,walletReviewReceipt,now=Date.now()}={}){
+export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,inboxMaterials,expectedTarget,ownerOriginal,reviewReceipt,providerInboxReceipt,walletReviewReceipt,now=Date.now()}={}){
  const result={schema_version:1,ready:false,verified_at:new Date(now).toISOString(),target:expectedTarget||null,required_gates:Object.keys(GATE_REQUIREMENTS).length,gates:{},approval_errors:[],errors:[],does_not_activate_production:true};
  if(!registry||registry.schema_version!==1||!Array.isArray(registry.keys)||registry.keys.length===0){result.errors.push('NO_TRUSTED_REVIEWER_KEYS');return result;}
  if(!expectedTarget||expectedTarget.environment!=='production'||typeof expectedTarget.deployment_id!=='string'||!expectedTarget.source_commits||['core','uno','mahjong','skygate','wallet'].some(k=>!/^[a-f0-9]{40}$/.test(expectedTarget.source_commits[k]||''))){result.errors.push('INVALID_EXPECTED_TARGET');return result;}
  if(bundle?.schema_version!==1||!same(bundle.target,expectedTarget)||!Array.isArray(bundle.attestations)){result.errors.push('BUNDLE_TARGET_OR_SCHEMA_MISMATCH');return result;}
- let root;try{root=realpathSync(evidenceRoot);}catch{result.errors.push('EVIDENCE_ROOT_NOT_FOUND');return result;}
+ let root;try{if(!inboxMaterials)root=realpathSync(evidenceRoot);}catch{result.errors.push('EVIDENCE_ROOT_NOT_FOUND');return result;}
  const keys=new Map(),identityConflict=new Set();for(const key of registry.keys){if(keys.has(key.key_id))identityConflict.add(key.key_id);keys.set(key.key_id,key);}
  const walletProofs=[];
  const accepted=new Map();const verifyOne=(entry,required)=>{
@@ -68,7 +68,13 @@ export function verifyEvidenceBundle(bundle,{registry,evidenceRoot,expectedTarge
   const pub=createPublicKey(key.public_key_pem);if(pub.asymmetricKeyType!=='ed25519')throw Error('ED25519_REQUIRED');if(!verify(null,attestationBytes(entry.payload),pub,Buffer.from(entry.signature,'base64url')))throw Error('INVALID_SIGNATURE');
   const p=entry.payload;if(p.schema_version!==1||p.status!=='PASS'||!same(p.target,expectedTarget))throw Error('ATTESTATION_TARGET_OR_STATUS');
   const timestamp=date(p.verified_at),expires=date(p.expires_at);if(!Number.isFinite(timestamp)||timestamp>now||now-timestamp>required.max_age_hours*3600000||!Number.isFinite(expires)||expires<=now||expires<timestamp)throw Error('ATTESTATION_EXPIRED_OR_FUTURE');
-  if(!Array.isArray(p.materials)||p.materials.length<1||p.materials.length>100)throw Error('MATERIAL_REQUIRED');const files=p.materials.map(f=>material(f,root));
+  if(!Array.isArray(p.materials)||p.materials.length<1||p.materials.length>100)throw Error('MATERIAL_REQUIRED');const files=p.materials.map(f=>{
+   if(!inboxMaterials)return material(f,root);
+   if(typeof f.path!=='string'||!Object.hasOwn(inboxMaterials,f.path))throw Error('MATERIAL_REQUIRED');
+   const body=inboxMaterials[f.path];
+   if(typeof body!=='string'||Buffer.byteLength(body)!==f.size_bytes||f.size_bytes<1||createHash('sha256').update(body).digest('hex')!==f.sha256)throw Error('MATERIAL_DIGEST_MISMATCH');
+   return f.path;
+  });
   return {person_id:key.person_id,key_id:key.key_id,role:required.role,identity_type:key.identity_type,independent:key.independent===true,files,payload:p};
  };
  for(const [gate,required]of Object.entries(GATE_REQUIREMENTS)){

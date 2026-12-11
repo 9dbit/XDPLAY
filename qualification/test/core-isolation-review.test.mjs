@@ -28,3 +28,29 @@ test('operator and engine v2 reject cross environment and audience even with del
  }finally{core.close();rmSync(dir,{recursive:true,force:true});}});
 test('legacy v1 signature cannot carry v2 audience headers to imply binding',()=>{const dir=mkdtempSync(path.join(os.tmpdir(),'legacy-binding-')),core=new Core({env:coreEnv(dir,{CORE_ENVIRONMENT:'sandbox'})});try{const c=core.createOperator({name:'legacy fixture',games:['uno-luck'],protocol_version:1}),config={environment:'sandbox',core_audience:'test-core-audience',operator:{id:c.operator.id,...c.credential}};const headers=signedHeaders(config,{method:'GET',pathname:'/v1/games',version:1});headers['x-softtech-environment']='sandbox';headers['x-softtech-audience']='test-core-audience';assert.throws(()=>core.authenticate({method:'GET',path:'/v1/games',headers}),e=>e.code==='SIGNATURE_VERSION_REQUIRED');}finally{core.close();rmSync(dir,{recursive:true,force:true});}});
 test('Core wallet transport v2 refuses correctly signed requests for another wallet audience',async()=>{const dir=mkdtempSync(path.join(os.tmpdir(),'wallet-audience-')),env={WALLET_ENVIRONMENT:'preproduction',WALLET_DEPLOYMENT_ID:'test-wallet-deployment',WALLET_CORE_AUDIENCE:'test-core-audience',WALLET_MASTER_KEY:'wallet-master-'.repeat(5),WALLET_ADMIN_TOKEN:'wallet-admin-'.repeat(5),WALLET_TEST_CONTROL_ENABLED:'true',WALLET_DB_PATH:path.join(dir,'wallet.sqlite')},service=createWalletServer({env});await new Promise(r=>service.server.listen(0,'127.0.0.1',r));const secret='wallet-shared-fixture-'.repeat(4),operator={id:'op-audience-fixture',currency:'VCOIN',scale:2,wallet_url:'http://127.0.0.1:'+service.server.address().port+'/wallet',wallet_protocol_version:2,environment:'preproduction',deployment_id:'test-core-audience'};try{service.wallet.register({operator_id:operator.id,secret,currency:'VCOIN',scale:2,protocol_version:2});service.wallet.seed({operator_id:operator.id,player_ref:'fixture',amount_minor:'100'});const {walletCall}=await import(coreModule.replace(/core\.mjs$/,'wallet.mjs'));assert.equal((await walletCall(operator,secret,'balance',{player_ref:'fixture'},{allowLocal:true})).balance_minor,'100');await assert.rejects(()=>walletCall({...operator,deployment_id:'another-core-audience'},secret,'balance',{player_ref:'fixture'},{allowLocal:true}),e=>e.code==='WALLET_HTTP_401');await assert.rejects(()=>walletCall({...operator,environment:'sandbox'},secret,'balance',{player_ref:'fixture'},{allowLocal:true}),e=>e.code==='WALLET_HTTP_401');}finally{service.server.closeAllConnections();await new Promise(r=>service.server.close(r));rmSync(dir,{recursive:true,force:true});}});
+
+test('qualification sends administrative requests only to the configured management origin',async()=>{
+ const dir=mkdtempSync(path.join(os.tmpdir(),'wallet-private-management-'));
+ const wallet='https://qualification-wallet.internal',callback='https://callbacks.example.test';
+ const config={environment:'preproduction',core_audience:'test-core-audience',wallet_url:wallet,
+  wallet_callback_url:callback,wallet_admin_token:'admin-test-token-'.repeat(4),
+  operator:{id:'op_qualification_split',key_id:'st_test_split_callbacks_key',secret:'test-api-secret-'.repeat(4),wallet_secret:'test-callback-secret-'.repeat(4),protocol_version:2}};
+ const env=coreEnv(dir,{CORE_QUALIFICATION_ENABLED:'true',CORE_QUALIFICATION_CONFIG_JSON:JSON.stringify(config),
+  CORE_QUALIFICATION_WALLET_ORIGINS:wallet,CORE_ALLOWED_WALLET_ORIGINS:callback});
+ const core=new Core({env}),calls=[];
+ const fetchImpl=async(url,init)=>{
+  calls.push([url,Boolean(init.headers?.authorization)]);
+  return Response.json(init.method==='POST'?{operator_id:config.operator.id,currency:'VCOIN',scale:2,protocol_version:2}:
+   {ok:true,service:'xdplay-reference-wallet',classification:'internal-test-reference',production_enabled:false,
+    identity:{environment:'preproduction',core_audience:config.core_audience,deployment_id:'internal-wallet'}});
+ };
+ try{
+  for(const value of ['https://foreign.example.test',callback+'/admin','https://u:p@callbacks.example.test','http://callbacks.example.test']){
+   core.env={...env,CORE_QUALIFICATION_CONFIG_JSON:JSON.stringify({...config,wallet_callback_url:value})};
+   await assert.rejects(()=>bootstrapQualification(core,{fetchImpl}));assert.equal(calls.length,0);
+  }
+  core.env=env;await bootstrapQualification(core,{fetchImpl});
+  assert.equal(core.operator(config.operator.id).wallet_url,callback+'/wallet');
+  assert.deepEqual(calls,[[wallet+'/health',false],[wallet+'/admin/operators',true]]);
+ }finally{core.close();rmSync(dir,{recursive:true,force:true});}
+});

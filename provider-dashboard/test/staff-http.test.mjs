@@ -71,6 +71,9 @@ test('real HTTP staff migration, MFA replay, RBAC, independent release approval 
 
   const approver=await invite(owner,'approver'),auditor=await invite(owner,'auditor'),operator=await invite(owner,'operator');
   const verifyPath='/api/release-control/verify-signatures';
+  const activation={action:'activate_provider',confirmation:'CONFIRM PROVIDER PRODUCTION',target:'unverified'};
+  await denied('/api/release-control',{session:shared,data:activation},403,'NAMED_STAFF_REQUIRED');
+  await denied('/api/release-control',{session:owner,data:activation},409,'CURRENT_RELEASE_EVIDENCE_REQUIRED');
   await denied(verifyPath,{session:owner,csrf:false,data:{}},403,'CSRF_REQUIRED');
   await denied(verifyPath,{session:operator,data:{}},403,'STAFF_PERMISSION_DENIED');
   await denied(verifyPath,{session:approver,data:{}},403,'STAFF_PERMISSION_DENIED');

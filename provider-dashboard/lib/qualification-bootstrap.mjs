@@ -1,6 +1,7 @@
 /* Creates only synthetic internal qualification credentials. This is never staff
    authentication, release approval, external-operator certification or production enablement. */
 import {timingSafeEqual,createHash} from 'node:crypto';
+import {originURL} from './security.mjs';
 const same=(a,b)=>timingSafeEqual(createHash('sha256').update(String(a)).digest(),createHash('sha256').update(String(b)).digest());
 function need(ok,message){if(!ok)throw Error('Qualification bootstrap: '+message);}
 export async function bootstrapQualification(core,{fetchImpl=fetch}={}){
@@ -13,12 +14,15 @@ export async function bootstrapQualification(core,{fetchImpl=fetch}={}){
  for(const s of [credentials.secret,credentials.wallet_secret,config.wallet_admin_token])need(typeof s==='string'&&s.length>=40&&s.length<=256,'distinct strong credentials required');
  need(new Set([credentials.secret,credentials.wallet_secret,config.wallet_admin_token,env.PANEL_SESSION_SECRET]).size===4,'credential reuse');
  need(credentials.protocol_version===2,'v2 required');
- let wallet;try{wallet=new URL(config.wallet_url);}catch{throw Error('Qualification bootstrap: invalid wallet origin');}
- const local=env.NODE_ENV==='test'&&wallet.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(wallet.hostname);
- need((wallet.protocol==='https:'||local)&&!wallet.username&&!wallet.password&&!wallet.search&&!wallet.hash&&wallet.pathname==='/','wallet must be a dedicated origin');
- const allowlist=String(env.CORE_QUALIFICATION_WALLET_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);need(allowlist.includes(wallet.origin),'wallet origin is not explicitly allowlisted');
+ const wallet=originURL(config.wallet_url,{allowLocal:env.NODE_ENV==='test'});
+ const callback=config.wallet_callback_url===undefined?wallet:originURL(config.wallet_callback_url);
+ const origins=value=>String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
+ need(origins(env.CORE_QUALIFICATION_WALLET_ORIGINS).includes(wallet.origin),'wallet management origin is not explicitly allowlisted');
+ if(config.wallet_callback_url!==undefined){
+  need(origins(env.CORE_ALLOWED_WALLET_ORIGINS).includes(callback.origin),'wallet callback origin is not explicitly allowlisted');
+ }
  const currency=config.currency||'VCOIN',scale=config.scale??2;need(currency==='VCOIN'&&scale===2,'qualification uses virtual test credits only');
- const walletURL=wallet.origin+'/wallet',now=core.clock();let existing=core.get('SELECT * FROM operators WHERE id=?',opId);
+ const walletURL=callback.origin+'/wallet',now=core.clock();let existing=core.get('SELECT * FROM operators WHERE id=?',opId);
  if(!existing){
   const created=core.createOperator({name:'XDPLAY Internal Wallet Qualification',games:['uno-luck','mahjong-wild','skygate-5000'],currency,scale,wallet_mode:'seamless',wallet_url:walletURL,protocol_version:2,return_origins:[env.CORE_PUBLIC_ORIGIN],initial_minor:'0',max_stake_minor:'10000000',max_payout_minor:'1000000000000'},'system:qualification',{internal:true,id:opId});
   core.transaction(()=>{
@@ -37,7 +41,7 @@ export async function bootstrapQualification(core,{fetchImpl=fetch}={}){
  need(same(core.vault.open(existing.wallet_secret),credentials.wallet_secret),'existing wallet credential mismatch');
  need(core.get('SELECT version FROM api_key_protocol WHERE key_id=?',credentials.key_id)?.version===2&&core.get('SELECT version FROM operator_wallet_protocol WHERE operator_id=?',opId)?.version===2,'existing protocol mismatch');
  const healthResponse=await fetchImpl(wallet.origin+'/health',{signal:AbortSignal.timeout(10000),redirect:'error'});const health=await healthResponse.json();
- need(healthResponse.ok&&health.ok===true&&health.service==='softtech-reference-wallet'&&health.classification==='internal-test-reference'&&health.production_enabled===false&&health.identity?.environment===identity.environment&&health.identity?.core_audience===identity.deployment_id,'wallet identity mismatch');
+ need(healthResponse.ok&&health.ok===true&&['xdplay-reference-wallet','softtech-reference-wallet'].includes(health.service)&&health.classification==='internal-test-reference'&&health.production_enabled===false&&health.identity?.environment===identity.environment&&health.identity?.core_audience===identity.deployment_id,'wallet identity mismatch');
  const registration=await fetchImpl(wallet.origin+'/admin/operators',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+config.wallet_admin_token},body:JSON.stringify({operator_id:opId,secret:credentials.wallet_secret,currency,scale,protocol_version:2}),signal:AbortSignal.timeout(10000),redirect:'error'});const reply=await registration.json();
  need(registration.ok&&reply.operator_id===opId&&reply.currency===currency&&reply.scale===scale&&reply.protocol_version===2,'wallet registration mismatch');
  return {enabled:true,operator_id:opId,environment:identity.environment,core_audience:identity.deployment_id,wallet_deployment_id:health.identity.deployment_id,classification:'internal_reference_wallet',production_enabled:false};
