@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {qualificationThresholds,roundLatencyGates} from '../native-load.mjs';
+
+test('qualification defaults use zero HTTP errors and 13-second p95/max ceilings',()=>{
+  assert.deepEqual(qualificationThresholds({}),{
+    request_error_rate:0,
+    round_p95_ms:13000,
+    round_max_ms:13000,
+    round_p95_optimization_ms:10000
+  });
+});
+
+test('13-second P95 and maximum are inclusive',()=>{
+  const t=qualificationThresholds({});
+  assert.deepEqual(roundLatencyGates({p95_ms:13000,max_ms:13000},t),{
+    round_latency:true,
+    round_max_latency:true
+  });
+});
+
+test('P95 above 13 seconds fails qualification',()=>{
+  assert.deepEqual(roundLatencyGates({p95_ms:13000.01,max_ms:13000},qualificationThresholds({})),{
+    round_latency:false,
+    round_max_latency:true
+  });
+});
+
+test('a single round above 13 seconds fails the maximum gate',()=>{
+  assert.deepEqual(roundLatencyGates({p95_ms:12999,max_ms:13000.01},qualificationThresholds({})),{
+    round_latency:true,
+    round_max_latency:false
+  });
+});
+
+test('missing latency evidence fails closed',()=>{
+  assert.deepEqual(roundLatencyGates({p95_ms:null,max_ms:null},qualificationThresholds({})),{
+    round_latency:false,
+    round_max_latency:false
+  });
+});
+
+test('an explicit stricter threshold is preserved',()=>{
+  const t=qualificationThresholds({thresholds:{round_p95_ms:10000,round_max_ms:12000,request_error_rate:0}});
+  assert.equal(t.round_p95_ms,10000);
+  assert.equal(t.round_max_ms,12000);
+  assert.deepEqual(roundLatencyGates({p95_ms:10000,max_ms:12000},t),{
+    round_latency:true,
+    round_max_latency:true
+  });
+});
