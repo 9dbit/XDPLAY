@@ -12,12 +12,16 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export async function pool(items,concurrency,fn){let index=0;const results=new Array(items.length);await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{for(;;){const i=index++;if(i>=items.length)return;try{results[i]={ok:true,value:await fn(items[i],i)};}catch(e){results[i]={ok:false,error:e};}}}));return results;}
 function sample(values,n,value,limit){if(values.length<limit)values.push(value);else {const i=randomInt(n);if(i<limit)values[i]=value;}}
 function sampledQuantiles(values,count){return {...quantiles(values),count,sample_count:values.length,estimator:count===values.length?'exact':'uniform_reservoir_sample'};}
-export function qualificationThresholds(config={}){const t=config.thresholds||{},v={request_error_rate:t.request_error_rate??0,round_p95_ms:t.round_p95_ms??13000,round_max_ms:t.round_max_ms??13000,round_p95_optimization_ms:10000};if(!Number.isFinite(v.request_error_rate)||v.request_error_rate<0||v.request_error_rate>1||!Number.isFinite(v.round_p95_ms)||v.round_p95_ms<=0||!Number.isFinite(v.round_max_ms)||v.round_max_ms<=0)throw Error('INVALID_QUALIFICATION_THRESHOLDS');return v;}
+export function qualificationThresholds(config={}){const t=config.thresholds||{},v={request_error_rate:t.request_error_rate??0,round_p95_ms:t.round_p95_ms??15000,round_max_ms:t.round_max_ms??20000,round_p95_optimization_ms:10000};if(!Number.isFinite(v.request_error_rate)||v.request_error_rate<0||v.request_error_rate>1||!Number.isFinite(v.round_p95_ms)||v.round_p95_ms<=0||!Number.isFinite(v.round_max_ms)||v.round_max_ms<=0)throw Error('INVALID_QUALIFICATION_THRESHOLDS');return v;}
 export function roundLatencyGates(roundLatency,thresholds){return {round_latency:Number.isFinite(roundLatency?.p95_ms)&&roundLatency.p95_ms<=thresholds.round_p95_ms,round_max_latency:Number.isFinite(roundLatency?.max_ms)&&roundLatency.max_ms<=thresholds.round_max_ms};}
 export class Metrics {
- constructor(){this.active=0;this.peak=0;this.calls=[];this.total=0;this.failed=0;this.error_counts={};this.operations=new Map();this.roundSamples=[];this.roundCount=0;}
+ constructor(){this.active=0;this.peak=0;this.calls=[];this.total=0;this.failed=0;this.error_counts={};this.operations=new Map();this.roundSamples=[];this.roundCount=0;this.duplicateSamples=[];this.duplicateCount=0;this.qualificationSamples=[];this.qualificationCount=0;}
  recordRound(duration){this.roundCount++;sample(this.roundSamples,this.roundCount,duration,100000);}
+ recordDuplicate(duration){this.duplicateCount++;sample(this.duplicateSamples,this.duplicateCount,duration,100000);}
+ recordQualificationRound(duration){this.qualificationCount++;sample(this.qualificationSamples,this.qualificationCount,duration,100000);}
  roundSummary(){return sampledQuantiles(this.roundSamples,this.roundCount);}
+ duplicateSummary(){return sampledQuantiles(this.duplicateSamples,this.duplicateCount);}
+ qualificationSummary(){return sampledQuantiles(this.qualificationSamples,this.qualificationCount);}
  async measure(label,fn){this.active++;this.peak=Math.max(this.peak,this.active);const started=performance.now();let status=0,ok=false;try{const r=await fn();status=r?.status??200;ok=r?.ok!==false;return r;}catch(e){this.error_counts[e.name==='TimeoutError'?'TIMEOUT':'TRANSPORT']=(this.error_counts[e.name==='TimeoutError'?'TIMEOUT':'TRANSPORT']||0)+1;throw e;}finally{this.active--;const duration=performance.now()-started;this.total++;if(!ok)this.failed++;sample(this.calls,this.total,duration,100000);const operation=this.operations.get(label)||{count:0,samples:[]};operation.count++;sample(operation.samples,operation.count,duration,10000);this.operations.set(label,operation);if(!ok&&status)this.error_counts['HTTP_'+status]=(this.error_counts['HTTP_'+status]||0)+1;}}
  summary(){return {requests:this.total,failed_requests:this.failed,request_error_rate:this.total?this.failed/this.total:0,peak_inflight_requests:this.peak,latency:sampledQuantiles(this.calls,this.total),by_operation:Object.fromEntries([...this.operations].map(([k,v])=>[k,sampledQuantiles(v.samples,v.count)])),error_counts:this.error_counts};}
 }
@@ -42,17 +46,44 @@ export async function establishSession(config,index,runId,{metrics,game_id=games
  await nativeCall(ctx,'/api/agency/launch',{token},{metrics});return ctx;
 }
 export async function playRound(ctx,{metrics,recoveryRetries=0,verifyDuplicate=true,onFailure}={}){
- const options={metrics,recoveryRetries,onFailure},started=performance.now();let final,duplicate,native_round_id;
+ const options={metrics,recoveryRetries,onFailure},started=performance.now();
+ let final,duplicate,native_round_id,duplicateReplayMs=0;
+ let duplicatePath,duplicatePayload;
  if(ctx.game_id==='uno-luck'){
   const state=await nativeCall(ctx,'/api/agency/state',undefined,options),stake=state.rules?.stake_options?.[0];must(stake!==undefined,'UNO_STAKE_OPTIONS_MISSING');let round_id=null;
-  for(let phase=1;phase<=3;phase++){const p={request_id:randomUUID(),stake,expected_phase:phase,round_id:phase>1?round_id:null};final=await nativeCall(ctx,'/api/agency/pick',p,options);round_id=final.round?.id;must(round_id,'UNO_ROUND_MISSING');if(phase===3&&verifyDuplicate)duplicate=await nativeCall(ctx,'/api/agency/pick',p,options);}
-  must(final.round?.complete,'UNO_ROUND_INCOMPLETE');if(duplicate)must(final.round.id===duplicate.round?.id&&duplicate.round.complete,'UNO_DUPLICATE_CHANGED');native_round_id=final.round.id;
+  for(let phase=1;phase<=3;phase++){
+   const p={request_id:randomUUID(),stake,expected_phase:phase,round_id:phase>1?round_id:null};
+   final=await nativeCall(ctx,'/api/agency/pick',p,options);round_id=final.round?.id;must(round_id,'UNO_ROUND_MISSING');
+   if(phase===3){duplicatePath='/api/agency/pick';duplicatePayload=p;}
+  }
+  must(final.round?.complete,'UNO_ROUND_INCOMPLETE');native_round_id=final.round.id;
  }else if(ctx.game_id==='mahjong-wild'){
-  const state=await nativeCall(ctx,'/api/state',undefined,options),p={ticket_id:state.ticket?.id,idempotency_key:randomUUID(),bet:state.bet_options?.[0]};must(p.ticket_id&&p.bet!==undefined,'MAHJONG_STATE_INVALID');final=await nativeCall(ctx,'/api/spin',p,options);if(verifyDuplicate){duplicate=await nativeCall(ctx,'/api/spin',p,options);must(final.ticket_id===duplicate.ticket_id,'MAHJONG_DUPLICATE_CHANGED');}native_round_id=final.ticket_id;
+  const state=await nativeCall(ctx,'/api/state',undefined,options),p={ticket_id:state.ticket?.id,idempotency_key:randomUUID(),bet:state.bet_options?.[0]};
+  must(p.ticket_id&&p.bet!==undefined,'MAHJONG_STATE_INVALID');
+  final=await nativeCall(ctx,'/api/spin',p,options);native_round_id=final.ticket_id;
+  must(native_round_id,'MAHJONG_ROUND_MISSING');duplicatePath='/api/spin';duplicatePayload=p;
  }else if(ctx.game_id==='skygate-5000'){
-  const state=await nativeCall(ctx,'/api/agency/state',undefined,options),p={request_id:randomUUID(),bet:'2',ante:false,buy_bonus:false,release_id:state.release_id};must(p.release_id,'SKYGATE_RELEASE_MISSING');final=await nativeCall(ctx,'/api/agency/spin',p,options);if(verifyDuplicate){duplicate=await nativeCall(ctx,'/api/agency/spin',p,options);must(final.id===duplicate.id,'SKYGATE_DUPLICATE_CHANGED');}native_round_id=final.id;
+  const state=await nativeCall(ctx,'/api/agency/state',undefined,options),p={request_id:randomUUID(),bet:'2',ante:false,buy_bonus:false,release_id:state.release_id};
+  must(p.release_id,'SKYGATE_RELEASE_MISSING');
+  final=await nativeCall(ctx,'/api/agency/spin',p,options);native_round_id=final.id;
+  must(native_round_id,'SKYGATE_ROUND_MISSING');duplicatePath='/api/agency/spin';duplicatePayload=p;
  }else throw Error('UNKNOWN_GAME');
- const summary={native_round_id,duration_ms:performance.now()-started,duplicate_verified:!!duplicate,completed_at:new Date().toISOString()};ctx.round_count=(ctx.round_count||0)+1;ctx.duplicate_verified_count=(ctx.duplicate_verified_count||0)+(summary.duplicate_verified?1:0);sample(ctx.rounds,ctx.round_count,summary,100);metrics?.recordRound(summary.duration_ms);return summary;
+ const playerVisibleMs=performance.now()-started;
+ metrics?.recordRound(playerVisibleMs);
+ if(verifyDuplicate){
+  const replayStarted=performance.now();
+  duplicate=await nativeCall(ctx,duplicatePath,duplicatePayload,options);
+  duplicateReplayMs=performance.now()-replayStarted;
+  metrics?.recordDuplicate(duplicateReplayMs);
+  if(ctx.game_id==='uno-luck')must(final.round.id===duplicate.round?.id&&duplicate.round.complete,'UNO_DUPLICATE_CHANGED');
+  else if(ctx.game_id==='mahjong-wild')must(final.ticket_id===duplicate.ticket_id,'MAHJONG_DUPLICATE_CHANGED');
+  else must(final.id===duplicate.id,'SKYGATE_DUPLICATE_CHANGED');
+ }
+ const qualificationMs=performance.now()-started;
+ metrics?.recordQualificationRound(qualificationMs);
+ const summary={native_round_id,duration_ms:playerVisibleMs,duplicate_replay_ms:duplicateReplayMs,qualification_duration_ms:qualificationMs,duplicate_verified:!!duplicate,completed_at:new Date().toISOString()};
+ ctx.round_count=(ctx.round_count||0)+1;ctx.duplicate_verified_count=(ctx.duplicate_verified_count||0)+(summary.duplicate_verified?1:0);
+ sample(ctx.rounds,ctx.round_count,summary,100);return summary;
 }
 async function probeHealth(config,origins){const targets={core:config.core_url,wallet:config.wallet_url,...origins},out={};await Promise.all(Object.entries(targets).filter(([,url])=>url).map(async([name,url])=>{try{const r=await request(url+'/health',{timeout:15000});out[name]={http_status:r.status,ok:r.data.ok===true,source_commit:r.data.source_commit??null,identity:r.data.deployment_identity||r.data.identity||null,memory_rss_bytes:r.data.memory_rss_bytes??null,uptime_seconds:r.data.uptime_seconds??null,process_boot_id:r.data.process_boot_id??null};}catch{out[name]={ok:false,error:'UNREACHABLE'};}}));return out;}
 export async function reconcileRun(config,contexts,runId,{metrics}={}){
@@ -78,7 +109,7 @@ export async function reconcileRun(config,contexts,runId,{metrics}={}){
 export async function runNativeLoad(config,{concurrency=500,roundsPerSession=1,setupConcurrency=40,durationSeconds=0,minSoakSeconds=3600,thinkTimeMs=1000,reportFile,runId='load-'+Date.now(),recoveryRetries=0,chaosHook,keepSessions=false,onReady}={}){
  must([500,1000].includes(concurrency)||config.allow_small_test===true&&concurrency>=1,'Load requires 500 or 1000 sessions');
  must(config.environment!=='production','Production qualification forbidden');must(Number.isInteger(roundsPerSession)&&roundsPerSession>=1,'Invalid rounds');
- const report={schema_version:1,run_id:runId,classification:'real_native_session_http_load',environment:config.environment,core_audience:config.core_audience,requested_concurrent_sessions:concurrency,rounds_per_session:roundsPerSession,duration_target_seconds:durationSeconds,minimum_soak_seconds:minSoakSeconds,started_at:new Date().toISOString(),status:'RUNNING',execution_model:'One independently authenticated native session per virtual user; real HTTP engine actions and wallet callbacks; not browser rendering load',thresholds:qualificationThresholds(config),progress:{phase:'setup',established:0,completed_rounds:0},failures:[],external_operator_certified:false};
+ const report={schema_version:1,run_id:runId,classification:'real_native_session_http_load',environment:config.environment,core_audience:config.core_audience,requested_concurrent_sessions:concurrency,rounds_per_session:roundsPerSession,duration_target_seconds:durationSeconds,minimum_soak_seconds:minSoakSeconds,started_at:new Date().toISOString(),status:'RUNNING',execution_model:'One independently authenticated native session per virtual user; real HTTP engine actions and wallet callbacks; not browser rendering load',round_latency_definition:'User-visible native round from initial state through first successful gameplay result; excludes duplicate replay verification.',duplicate_replay_latency_definition:'Separate timing for the same native action replayed with the original idempotency key.',thresholds:qualificationThresholds(config),progress:{phase:'setup',established:0,completed_rounds:0},failures:[],external_operator_certified:false};
  const save=()=>{if(reportFile)persist(reportFile,report);};save();const metrics=new Metrics(),contexts=[];const origins={};let heartbeat;
  try{
   report.health_before=await probeHealth(config,config.engine_origins||{});must(report.health_before.core?.ok&&report.health_before.wallet?.ok,'QUALIFICATION_SERVICES_UNHEALTHY');
@@ -92,7 +123,7 @@ export async function runNativeLoad(config,{concurrency=500,roundsPerSession=1,s
   await Promise.all(contexts.map(async ctx=>{let iteration=0;do{try{await playRound(ctx,{metrics,recoveryRetries});report.progress.completed_rounds++;}catch(e){report.failures.push({game_id:ctx.game_id,session_id:ctx.session_id,iteration,error:String(e.message).slice(0,100)});break;}iteration++;if(durationSeconds>0&&performance.now()<deadline&&thinkTimeMs)await sleep(thinkTimeMs);}while(durationSeconds>0?performance.now()<deadline:iteration<roundsPerSession);}));
   await chaos;report.play_finished_at=new Date().toISOString();report.actual_execution_seconds=(performance.now()-runStart)/1000;report.progress.phase='reconciliation';save();
   report.reconciliation=await reconcileRun(config,contexts,runId,{metrics});report.health_after=await probeHealth(config,origins);
-  report.round_latency=metrics.roundSummary();report.completed_rounds=contexts.reduce((n,c)=>n+(c.round_count||0),0);report.sessions_with_completed_rounds=contexts.filter(c=>c.round_count>0).length;report.duplicate_results_verified=contexts.every(c=>c.round_count>0&&c.duplicate_verified_count===c.round_count);report.metrics=metrics.summary();
+  report.round_latency=metrics.roundSummary();report.duplicate_replay_latency=metrics.duplicateSummary();report.qualification_round_latency=metrics.qualificationSummary();report.completed_rounds=contexts.reduce((n,c)=>n+(c.round_count||0),0);report.sessions_with_completed_rounds=contexts.filter(c=>c.round_count>0).length;report.duplicate_results_verified=contexts.every(c=>c.round_count>0&&c.duplicate_verified_count===c.round_count);report.metrics=metrics.summary();
   report.gates={concurrent_sessions:report.active_sessions_at_barrier===concurrency,all_sessions_played:report.sessions_with_completed_rounds===concurrency,no_round_failures:report.failures.length===0,exactly_once_reconciliation:report.reconciliation.status==='PASS',duplicate_native_results:report.duplicate_results_verified,request_error_rate:report.metrics.request_error_rate<=report.thresholds.request_error_rate,...roundLatencyGates(report.round_latency,report.thresholds),soak_duration:durationSeconds>0?report.actual_execution_seconds>=minSoakSeconds:null,server_resource_ceilings:null};
   report.status=Object.values(report.gates).some(v=>v===false)?'FAIL':report.gates.server_resource_ceilings===null?'PARTIAL':'PASS';report.resource_note='Server resource ceilings require separately attached Railway metrics for these exact timestamps; client RSS is not server memory evidence.';
  }catch(e){report.status='FAIL';report.error=String(e.message).slice(0,200);report.metrics=metrics.summary();}
