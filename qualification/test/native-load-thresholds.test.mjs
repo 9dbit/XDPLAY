@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {qualificationThresholds,roundLatencyGates} from '../native-load.mjs';
+import {Metrics,qualificationThresholds,roundLatencyGates} from '../native-load.mjs';
+
+test('player-visible round and duplicate replay timings are measured separately',()=>{
+  const m=new Metrics();
+  m.recordRound(9000);
+  m.recordDuplicate(7000);
+  m.recordQualificationRound(16000);
+  assert.equal(m.roundSummary().p95_ms,9000);
+  assert.equal(m.duplicateSummary().p95_ms,7000);
+  assert.equal(m.qualificationSummary().p95_ms,16000);
+});
 
 test('qualification defaults use zero HTTP errors and 13-second p95/max ceilings',()=>{
   assert.deepEqual(qualificationThresholds({}),{
