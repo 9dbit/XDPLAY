@@ -33,11 +33,29 @@ export function fixedPlan(env){
  return mode==='baseline500'?[first]:[first,{id:'load1000',sessions:1000,duration_seconds:0,rounds:1},{id:'soak60m',sessions:soakSessions,duration_seconds:3600,min_soak_seconds:3600,rounds:1}];
 }
 export function functionalPass(report){return ['PASS','PARTIAL'].includes(report?.status)&&report?.gates&&Object.values(report.gates).every(x=>x!==false)&&report.gates.concurrent_sessions===true&&report.gates.all_sessions_played===true&&report.gates.no_round_failures===true&&report.gates.exactly_once_reconciliation===true&&report.gates.duplicate_native_results===true&&report.gates.request_error_rate===true&&report.gates.round_latency===true&&report.gates.round_max_latency===true;}
+function stepCompletionSummary(runId,step,report,accepted){
+ // Only fixed field names, numeric measurements and known status values reach logs.
+ const numericFields=(value,keys)=>value&&typeof value==='object'?Object.fromEntries(keys.filter(key=>Number.isFinite(value[key])).map(key=>[key,value[key]])):null;
+ const latencyKeys=['count','sample_count','p50_ms','p95_ms','p99_ms','max_ms'];
+ const gateNames=['concurrent_sessions','all_sessions_played','no_round_failures','exactly_once_reconciliation','duplicate_native_results','request_error_rate','round_latency','round_max_latency','soak_duration','server_resource_ceilings'];
+ const reportStatus=['PASS','PARTIAL','FAIL'].includes(report.status)?report.status:'UNKNOWN';
+ return {
+  run_id:runId,step_id:step.id,status:accepted?reportStatus:'FAIL',report_status:reportStatus,
+  completed_rounds:Number.isFinite(report.completed_rounds)?report.completed_rounds:null,
+  thresholds:numericFields(report.thresholds,['request_error_rate','round_p95_ms','round_max_ms','round_p95_optimization_ms']),
+  round_latency:numericFields(report.round_latency,latencyKeys),
+  duplicate_replay_latency:numericFields(report.duplicate_replay_latency,latencyKeys),
+  qualification_round_latency:numericFields(report.qualification_round_latency,latencyKeys),
+  failed_gates:gateNames.filter(name=>report.gates?.[name]===false),
+  failed_gate_count:Object.values(report.gates||{}).filter(value=>value===false).length,
+  reconciliation_status:['PASS','PARTIAL','FAIL'].includes(report.reconciliation?.status)?report.reconciliation.status:null
+ };
+}
 async function sourceSnapshot(config){
  const targets={core:config.core_url,wallet:config.wallet_url,uno:config.engine_origins['uno-luck'],mahjong:config.engine_origins['mahjong-wild'],skygate:config.engine_origins['skygate-5000']},out={};
  await Promise.all(Object.entries(targets).map(async([name,origin])=>{const r=await request(origin+'/health',{timeout:15000});need(r.ok&&r.data.ok===true&&/^[a-f0-9]{40}$/.test(r.data.source_commit||''),'SERVICE_NOT_READY_'+name);const identity=r.data.deployment_identity||r.data.identity;need(identity?.environment==='preproduction','WRONG_SERVICE_ENVIRONMENT_'+name);if(name==='core')need(identity.deployment_id===config.core_audience&&identity.identity_bound===true&&r.data.qualification?.ready===true,'CORE_NOT_BOUND_OR_QUALIFIED');else if(name==='wallet')need(identity.core_audience===config.core_audience&&['xdplay-reference-wallet','softtech-reference-wallet'].includes(r.data.service)&&r.data.production_enabled===false,'WALLET_AUDIENCE_MISMATCH');else need(identity.core_deployment_id===config.core_audience&&identity.identity_bound===true,'ENGINE_AUDIENCE_MISMATCH_'+name);out[name]={source_commit:r.data.source_commit,deployment_id:identity.deployment_id,environment:identity.environment,process_boot_id:r.data.process_boot_id||null};}));return out;
 }
-export function createCloudRunner({env=process.env,run=runNativeLoad,snapshot=sourceSnapshot,walletRun=runWalletConformance,chaosRun=runNativeChaos,healthRequest=request}={}){
+export function createCloudRunner({env=process.env,run=runNativeLoad,snapshot=sourceSnapshot,walletRun=runWalletConformance,chaosRun=runNativeChaos,healthRequest=request,log=console.log}={}){
  need(typeof env.RUNNER_READ_TOKEN==='string'&&env.RUNNER_READ_TOKEN.length>=40,'RUNNER_READ_TOKEN_REQUIRED');
  const config=configFromEnvironment(env),source=env.RAILWAY_GIT_COMMIT_SHA||env.SOURCE_COMMIT;need(/^[a-f0-9]{40}$/.test(source||''),'FULL_RUNNER_SOURCE_SHA_REQUIRED');
  const deployment=env.QUALIFICATION_RUNNER_ID||env.RAILWAY_SERVICE_ID;need(typeof deployment==='string'&&/^[-\w]{8,100}$/.test(deployment),'RUNNER_DEPLOYMENT_ID_REQUIRED');
@@ -80,7 +98,10 @@ export function createCloudRunner({env=process.env,run=runNativeLoad,snapshot=so
      if(expectedSources)for(const name of ['core','wallet','uno','mahjong','skygate'])need(expectedSources[name]===sources[name]?.source_commit,'EXPECTED_SOURCE_MISMATCH_'+name);
      state.active_step=step.id;step.status='RUNNING';step.started_at=new Date().toISOString();save();
      const options={runId:runId+'-'+step.id,reportFile};const report=step.kind==='wallet_conformance'?await walletRun(config,{...options,restart:()=>waitForActualRestart('wallet',config.wallet_url)}):step.kind==='network_restart'?await chaosRun(config,{...options,restart:(_config,target,origin)=>waitForActualRestart(target,origin)}):await run(config,{...options,concurrency:step.sessions,roundsPerSession:step.rounds,setupConcurrency:40,durationSeconds:step.duration_seconds,minSoakSeconds:step.min_soak_seconds||3600,thinkTimeMs:1000,recoveryRetries:0});
-     report.runner={source_commit:source,plan_hash:planHash,step_id:step.id,deployment_id:deployment,process_boot_id:bootId,location:'dedicated_preproduction_service',source_snapshot:sources};persist(reportFile,report);step.status=report.status;step.finished_at=new Date().toISOString();step.completed_rounds=report.completed_rounds??0;save();need(stepPass(step,report),'QUALIFICATION_STEP_FAILED_'+step.id);
+     report.runner={source_commit:source,plan_hash:planHash,step_id:step.id,deployment_id:deployment,process_boot_id:bootId,location:'dedicated_preproduction_service',source_snapshot:sources};persist(reportFile,report);step.status=report.status;step.finished_at=new Date().toISOString();step.completed_rounds=report.completed_rounds??0;save();
+     const accepted=stepPass(step,report);
+     log('qualification.step_finished',JSON.stringify(stepCompletionSummary(runId,step,report,accepted)));
+     need(accepted,'QUALIFICATION_STEP_FAILED_'+step.id);
      if(step.kind==='wallet_conformance'&&step.status==='PASS'){
       const review=walletReviewReport(report);
       if(review)console.log('xdplay.wallet_review_report',JSON.stringify(review));

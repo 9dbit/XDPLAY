@@ -20,7 +20,8 @@
     "skygate-5000": "https://REPLACE_WITH_PREPRODUCTION_SKYGATE_HOST"
   },
   "thresholds": {
-    "request_error_rate": 0.01,
-    "round_p95_ms": 10000
+    "request_error_rate": 0,
+    "round_p95_ms": 15000,
+    "round_max_ms": 20000
   }
 }
