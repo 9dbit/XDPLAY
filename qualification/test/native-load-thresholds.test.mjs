@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {Metrics,qualificationThresholds,roundLatencyGates} from '../native-load.mjs';
 
 test('player-visible round and duplicate replay timings are measured separately',()=>{
@@ -19,6 +20,11 @@ test('qualification defaults use zero HTTP errors and 15-second P95 and 20-secon
     round_max_ms:20000,
     round_p95_optimization_ms:10000
   });
+});
+
+test('the example configuration preserves the active default qualification thresholds',()=>{
+  const config=JSON.parse(readFileSync(new URL('../config.example.json',import.meta.url),'utf8'));
+  assert.deepEqual(qualificationThresholds(config),qualificationThresholds({}));
 });
 
 test('15-second P95 and 20-second maximum are inclusive',()=>{
