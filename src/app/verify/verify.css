@@ -1,0 +1,8 @@
+.verify-hub { max-width: 44rem; margin: auto; padding: 3rem 1.25rem; color: #211832; }
+.verify-hub h1 { margin: 2rem 0; font-size: clamp(2rem, 7vw, 3.5rem); }
+.verify-hub section { margin: 1rem 0; padding: 1.5rem; border-radius: 1rem; background: #f4f0fc; }
+.verify-hub form { display: grid; gap: .65rem; margin-top: 1rem; }
+.verify-hub input { width: 100%; box-sizing: border-box; padding: .8rem; border: 1px solid #887a9a; border-radius: .55rem; background: white; color: #211832; font: inherit; }
+.verify-hub button { justify-self: start; margin-top: .5rem; border: 0; border-radius: 2rem; padding: .8rem 1.4rem; background: #492497; color: white; font: inherit; cursor: pointer; }
+.verify-hub button:disabled { opacity: .7; }
+.verify-hub [role="status"]:not(:empty) { margin-top: 1rem; font-weight: 600; }
