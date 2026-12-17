@@ -26,6 +26,99 @@ function reject(status: number) {
   return new Response(null, { status, headers: responseHeaders() });
 }
 
+// Core provides the decision in Approval Inbox, separately
+// from the boolean readiness flags. Keep the API and all action handlers intact.
+// Only adapt a known display slot. A newer Core renderer takes precedence.
+const checkList = "c.innerHTML=Object.entries(d.provider_checks).map(([k,v])=>'<p>'+tag(v?'passed':'pending')+' '+esc(k.replaceAll('_',' '))+'</p>').join('');";
+const historyView = String.raw`
+{
+  const identity = state.identity;
+  const sources = new Map([
+    ['engine_volume_recovery', ['/api/recovery-review', 'approved']],
+    ['wallet_reference_verified', ['/api/wallet-reference-review', 'approve']]
+  ]);
+  const canRead = identity?.kind === 'staff' && identity.mfa_verified === true;
+  const checks = document.createDocumentFragment();
+  for (const [key,value] of Object.entries(d.provider_checks)) {
+    const row = document.createElement('p');
+    const detail = document.createElement('span');
+    const label = document.createElement('span');
+    const source = sources.get(key);
+    const show = (status, tone, note) => {
+      label.className = 'tag ' + tone;
+      label.textContent = status;
+      detail.textContent = note ? ' · ' + note : '';
+    };
+    row.append(label, ' ' + key.replaceAll('_',' '), detail);
+    checks.append(row);
+    if (value === true) {
+      show('passed', 'good');
+      continue;
+    }
+    if (value !== false || !source || !canRead) {
+      show(value === false ? 'pending' : 'unknown', 'demo');
+      continue;
+    }
+
+    // Do not cache a passed result in the browser or use a past decision
+    // as authorization. Only the live release response can enable actions.
+    row.setAttribute('aria-live','polite');
+    show('checking', 'demo');
+    const [path,approved] = source;
+    const visible = () => state.identity === identity && row.isConnected && c.contains(row);
+    request(path, {signal: AbortSignal.timeout(10000)}).then(data => {
+      if (!visible()) return;
+      if (!data || !Object.hasOwn(data,'review')) throw Error('History unavailable');
+      const review = data.review;
+      if (review === null) {
+        show('pending','demo');
+        return;
+      }
+      if (review.status !== approved) {
+        if (review.status === 'pending') show('pending','demo','Awaiting review');
+        else if (review.status === 'retest') show('retest','warn','New evidence requested');
+        else show('not verified','warn','See Approval Inbox');
+        return;
+      }
+      const finished = Date.parse(review.report?.finished_at);
+      // Earlier wallet reports expose only their finish time. Label the
+      // seven-day report window only when Core already considers it stale.
+      const walletEnd = key === 'wallet_reference_verified' && review.current === false &&
+        Number.isFinite(finished) ? finished + 7 * 86400000 : null;
+      const expiry = Number.isSafeInteger(review.expires) ? review.expires : walletEnd;
+      const observed = Number.isFinite(finished) ? ' · Report ' + time(finished) : '';
+      const reason = data.available === false ? 'Current target unavailable'
+        : expiry && Date.now() >= expiry ? 'Evidence expired ' + time(expiry)
+        : review.current === false ? 'Evidence needs revalidation'
+        : 'Current eligibility unconfirmed';
+      show('passed previously','warn',reason + (expiry ? '' : observed) + ' · Release blocked');
+    }).catch(() => {
+      if (visible()) show('not verified','warn','History unavailable · Check readiness again');
+    });
+  }
+  c.replaceChildren(checks);
+}`;
+
+function mountReviewHistory(path: string, source: string) {
+  if (path === "/app.js" && source.split(checkList).length === 2) {
+    return source.replace(checkList, () => historyView);
+  }
+  if (path === "/staff.js") {
+    // Preserve the original decision alongside its validity in the inbox.
+    return source.replace(
+      "item.current?(item.decision||'pending'):'expired or changed'",
+      "item.current?(item.decision||'pending'):(item.decision||'unconfirmed')+' · '+(Date.parse(item.payload?.expires_at)<=Date.now()?'evidence expired':'revalidation required')"
+    ).replace(
+      "' · Evidence valid until '+esc(time(r.expires))",
+      "(r.expires<=Date.now()?' · Evidence expired ':' · Evidence valid until ')+esc(time(r.expires))"
+    ).replace(
+      "tag(r.status)+' · '+esc(r.reviewer)+'</p><p>Wallet revision",
+      "tag(r.status)+' · '+esc(r.reviewer)+(r.status==='approve'&&!r.current?' · Evidence needs revalidation':'')+'</p><p>Wallet revision"
+    );
+  }
+  return source;
+}
+
 // Core's standalone UI uses root-relative links. Only adapt the UI's own assets
 // and API path literals. Operator data and API responses are passed verbatim.
 function mountAsset(path: string, source: string) {
@@ -35,7 +128,7 @@ function mountAsset(path: string, source: string) {
     ).replace(/<option value="(?:admin|auditor)">[^<]*<\/option>/g, "");
   }
   if (path.endsWith(".js")) {
-    return source.replace(/(["'`])\/api\//g, "$1/console/api/");
+    return mountReviewHistory(path, source).replace(/(["'`])\/api\//g, "$1/console/api/");
   }
   return source.replace(/url\((["']?)(\/[^)'"]+)\1\)/g, (match, quote, url) =>
     assets.has(url) ? "url(" + quote + mount + url + quote + ")" : match
