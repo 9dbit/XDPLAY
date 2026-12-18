@@ -99,11 +99,42 @@ const historyView = String.raw`
   c.replaceChildren(checks);
 }`;
 
+// Keep the inbox link through a normal MFA login. Enrollment, recovery and
+// credential changes must continue to land on Staff. No external redirect.
+const loginLanding = "state.csrf=result.csrf;state.identity=result.identity;state.page='staff';";
+const inboxLanding = `state.csrf=result.csrf;state.identity=result.identity;
+ state.page=location.hash==='#inbox' && result.identity?.kind==='staff' &&
+   result.identity.mfa_verified===true && !result.recovery_codes &&
+   document.getElementById('staff-login-mfa') && typeof pages.inbox==='function' ? 'inbox' : 'staff';`;
+
+const providerStatus = "const state=r.approved?'Approved':r.restartRequired?'A new request is required':r.requested?'Awaiting final approval':'Awaiting request';";
+const stepStatus = `const state=(()=>{
+   if(r.current!==true)return 'Owner assignment required';
+   if(r.restartRequired)return 'Owner must renew this request';
+   if(!r.digest||!Array.isArray(r.pending))return 'Waiting for verified evidence';
+   if(r.pending.length)return r.pending.length+(r.pending.length===1?' check left':' checks left')+' · Signing locked';
+   if(r.approved&&r.requested)return '2/2 signed · Approved';
+   if(!r.registered&&r.action)return 'Register your passkey';
+   if(r.canSign===true&&r.action==='request'&&!r.requested)return 'Step 1 of 2 · Your turn to submit';
+   if(r.canSign===true&&r.action==='approve'&&r.requested)return 'Step 2 of 2 · Your turn to approve';
+   return r.requested?'1/2 signed · Waiting for final approval':'0/2 signed · Waiting for requester';
+  })();`;
+
+function replaceUnique(source: string, slot: string, next: string) {
+  return source.split(slot).length === 2 ? source.replace(slot, () => next) : source;
+}
+
 function mountReviewHistory(path: string, source: string) {
   if (path === "/app.js" && source.split(checkList).length === 2) {
-    return source.replace(checkList, () => historyView);
+    const statusRow = "c.insertAdjacentHTML('beforeend','<p>'+tag(d.provider_release_ready?'passed':'pending')+' Signed provider release review</p>');";
+    const shortcut = `if(!d.provider_production_enabled && state.identity?.kind==='staff' && state.identity.mfa_verified===true){
+  c.insertAdjacentHTML('beforeend','<button type="button" class="btn-primary" data-page="inbox">Open Approval Inbox</button>');
+ }`;
+    return replaceUnique(source.replace(checkList, () => historyView), statusRow, statusRow + "\n " + shortcut);
   }
   if (path === "/staff.js") {
+    source = replaceUnique(source, loginLanding, inboxLanding);
+    source = replaceUnique(source, providerStatus, stepStatus);
     // Preserve the original decision alongside its validity in the inbox.
     return source.replace(
       "item.current?(item.decision||'pending'):'expired or changed'",
