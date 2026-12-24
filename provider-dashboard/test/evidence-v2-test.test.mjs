@@ -25,7 +25,7 @@ function fixture(t){
 const policy=(f,extra={})=>f.e.savePolicy(OP,{game_scope:'*',expected_version:0,effective_at:f.now,model:'gross_usage',fee_bps:2000,fixed_minor:'0',rate_n:'100',rate_d:'1',rounding:'HALF_UP',...extra});
 function session(f){
  const l=f.c.createLaunch(f.c.operator(OP),{game_id:game,player_ref:'TEST-P000001'},random(20));
- const token=new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('softtech_launch');
+ const token=new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('xdplay_launch');
  f.c.redeem({game},{token,request_id:'redeem-'+sha(token)});
  return l;
 }

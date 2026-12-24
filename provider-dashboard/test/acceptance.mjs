@@ -23,7 +23,7 @@ export async function runAcceptance(core,id){
    for(const g of core.games()){
     const caseResult={operator_id:profile.operator.id,game_id:g.id,status:'running',started_at:core.clock()};report.cases.push(caseResult);save('running');
     const launchResponse=await api(profile,'/v1/game-launches',{game_id:g.id,player_ref:'acceptance-same-player',currency:'VCOIN',return_url:core.env.CORE_PUBLIC_ORIGIN});assertEqual(launchResponse.status,200,'Launch API failed');
-    const launch=launchResponse.data,token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');let cookie='';
+    const launch=launchResponse.data,token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');let cookie='';
     const h=g.id==='uno-luck'?{'X-UNO-Client':'spin-ui'}:g.id==='mahjong-wild'?{'X-ML-Request':'local-demo'}:{'X-Skygate-Client':'agency-ui'};
     async function native(path,body=null){const r=await fetch(g.origin+path,{method:body?'POST':'GET',headers:{...h,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(40000),redirect:'error'});const set=r.headers.getSetCookie?.()||[];if(set.length)cookie=set.map(x=>x.split(';')[0]).join('; ');let d;try{d=await r.json();}catch{throw Error('Native engine returned non-JSON');}if(!r.ok)throw Error('Engine '+g.id+' '+path+' returned '+r.status+': '+String(d.error||d.detail||'request failed').slice(0,180));return d;}
     await native('/api/agency/launch',{token});let final,repeat;

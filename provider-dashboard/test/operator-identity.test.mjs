@@ -34,7 +34,7 @@ function fixture(t, options = {}) {
 const launch = (core, op, game = games[0], ref = 'opaque-player-001', key = random(20)) =>
   core.createLaunch(core.operator(op.id), {game_id: game, player_ref: ref}, key);
 const redeem = (core, result) => {
-  const token = new URLSearchParams(new URL(result.launch_url).hash.slice(1)).get('softtech_launch');
+  const token = new URLSearchParams(new URL(result.launch_url).hash.slice(1)).get('xdplay_launch');
   return core.redeem({game: result.game_id}, {token, request_id: 'redeem-' + sha(token)});
 };
 const display = (session, core) => createOperatorGameDisplay(session, {gameId: session.game,

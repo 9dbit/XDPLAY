@@ -54,7 +54,7 @@ test('actual Core HTTP hooks preserve auth, body failure, financial completion a
  const initial=await start();assert.equal(initial.core_phases.active_captures,0);assert.equal(initial.core_phases.completed_operations,0);assert.equal(initial.core_phases.capture_limit,1024);
  const signed=(action,payload,{raw=JSON.stringify(payload),headers={}}={})=>{const path='/api/v4/agency-game/'+action,s=signer(engineSecret,'agency.v1','POST',path,raw);return {path,raw,nonce:s.nonce,options:{method:'POST',headers:{'Content-Type':'application/json','X-Agency-Key':engineId,'X-Agency-Timestamp':s.timestamp,'X-Agency-Nonce':s.nonce,'X-Agency-Signature':s.signature,...headers},body:raw}};};
  const call=async request=>{const response=await fetch(base+request.path,request.options);return {status:response.status,body:await response.json()};};
- const sessions=await Promise.all(launches.map(async(launch,index)=>{const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');const response=await call(signed('redeem',{token,request_id:'phase-redeem-'+index}));assert.equal(response.status,200);return response.body;}));
+ const sessions=await Promise.all(launches.map(async(launch,index)=>{const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');const response=await call(signed('redeem',{token,request_id:'phase-redeem-'+index}));assert.equal(response.status,200);return response.body;}));
  const statusPayload=session=>({tenant_id:session.tenant_id,session_id:session.session_id});
  const statusRequests=sessions.slice(0,24).map(session=>signed('status',statusPayload(session)));
  const wrong=signed('status',statusPayload(sessions[0]),{headers:{'X-Agency-Signature':'0'.repeat(64)}});

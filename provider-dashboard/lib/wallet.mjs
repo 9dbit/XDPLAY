@@ -26,8 +26,10 @@ export async function walletCall(op,secret,action,payload,{allowLocal=false,time
  if(version===2&&(!['sandbox','preproduction'].includes(op.environment)||!op.deployment_id))fail(403,'WALLET_IDENTITY_REQUIRED');
  const boundHeaders=version===2?{'X-Wallet-Version':'2','X-Wallet-Environment':op.environment,'X-Wallet-Audience':op.deployment_id}:{};
  const response=await attempt.request(u,address,body,()=>{
-  const sig=version===2?signerV2(secret,'softtech.wallet.v2',op.environment,op.deployment_id,'POST',u.pathname,body):signer(secret,'softtech.wallet.v1','POST',u.pathname,body);
-  return {'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),'X-SoftTech-Key':'wallet-'+op.id,'X-SoftTech-Timestamp':sig.timestamp,'X-SoftTech-Nonce':sig.nonce,'X-SoftTech-Signature':sig.signature,...boundHeaders};
+  const sig=version===2?signerV2(secret,'xdplay.wallet.v2',op.environment,op.deployment_id,'POST',u.pathname,body):signer(secret,'xdplay.wallet.v1','POST',u.pathname,body);
+  // Legacy signature set kept during migration so operators still reading softtech.wallet.* keep working.
+  const legacySig=version===2?signerV2(secret,'softtech.wallet.v2',op.environment,op.deployment_id,'POST',u.pathname,body,sig.timestamp,sig.nonce):signer(secret,'softtech.wallet.v1','POST',u.pathname,body,sig.timestamp,sig.nonce);
+  return {'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),'X-XDPLAY-Key':'wallet-'+op.id,'X-XDPLAY-Timestamp':sig.timestamp,'X-XDPLAY-Nonce':sig.nonce,'X-XDPLAY-Signature':sig.signature,'X-SoftTech-Key':'wallet-'+op.id,'X-SoftTech-Timestamp':sig.timestamp,'X-SoftTech-Nonce':sig.nonce,'X-SoftTech-Signature':legacySig.signature,...boundHeaders};
  });
  if(response.status<200||response.status>=300)throw new WalletError('WALLET_HTTP_'+response.status);
  let data;try{data=JSON.parse(response.body);}catch{throw new WalletError('WALLET_INVALID_JSON');}

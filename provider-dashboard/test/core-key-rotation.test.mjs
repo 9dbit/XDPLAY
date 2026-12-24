@@ -22,7 +22,7 @@ async function fixture(){
  const issued=core.createOperator({name:'Rotation Virtual Operator',games:['uno-luck'],initial_minor:'10000',max_stake_minor:'1000',max_payout_minor:'10000',return_origins:['https://operator.rotation.example']}),op=core.operator(issued.operator.id);
  const external=core.createOperator({name:'Rotation External Credential Fixture',games:['uno-luck'],wallet_mode:'seamless',wallet_url:'https://wallet.rotation.example/callback'});
  const input={game_id:'uno-luck',player_ref:'rotation-player',return_url:'https://operator.rotation.example'},launch=core.createLaunch(op,input,'rotation-launch-id');
- const launchToken=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch'),gameSession=core.redeem({game:'uno-luck'},{token:launchToken,request_id:'rotation-redeem-id'});
+ const launchToken=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch'),gameSession=core.redeem({game:'uno-luck'},{token:launchToken,request_id:'rotation-redeem-id'});
  const reserved=await core.reserve({game:'uno-luck'},{tenant_id:op.id,session_id:gameSession.session_id,round_ref:'rotation-pending-round',stake:'100',max_payout:'1000'});
  const destination=join(dir,'rotated.sqlite'),rollbackDestination=join(dir,'rollback.stbk'),newMaster=random(40),keys={legacy:random(40),current:random(40)};
  const options={source,destination,rollbackDestination,oldMaster:env.PANEL_SESSION_SECRET,newMaster,keys,activeKeyId:'current',deploymentId:env.CORE_DEPLOYMENT_ID,environment:'sandbox',offline:true,now};

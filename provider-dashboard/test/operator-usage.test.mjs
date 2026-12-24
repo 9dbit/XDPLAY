@@ -25,7 +25,7 @@ function fixture(t) {
     const key = operator.id + ':' + game;
     if (!sessions.has(key)) {
       const launch = core.createLaunch(core.operator(operator.id), {game_id: game, player_ref: 'usage-player'}, random(20));
-      const token = new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');
+      const token = new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');
       sessions.set(key, core.redeem({game}, {token, request_id: 'redeem-' + sha(token)}));
     }
     return sessions.get(key);

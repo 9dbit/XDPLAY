@@ -190,7 +190,9 @@ export class Core {
   return {key_id:keyId,secret,scopes,protocol_version:version,environment:this.deploymentIdentity.environment,audience:this.deploymentIdentity.deployment_id};
  }
  authenticate({method,path,body='',headers},engine=false){
-  const prefix=engine?'x-agency-':'x-softtech-',id=headers[prefix+'key'],ts=headers[prefix+'timestamp'],nonce=headers[prefix+'nonce'],sig=headers[prefix+'signature'];
+  // XDPLAY protocol names are primary; legacy x-softtech-* headers stay accepted
+  // for operators that have not migrated yet (each prefix binds its own domain).
+  const prefix=engine?'x-agency-':(headers['x-xdplay-key']!==undefined?'x-xdplay-':'x-softtech-'),id=headers[prefix+'key'],ts=headers[prefix+'timestamp'],nonce=headers[prefix+'nonce'],sig=headers[prefix+'signature'];
   if(typeof id!=='string'||typeof ts!=='string'||!/^\d{10,11}$/.test(ts)||typeof nonce!=='string'||!/^[A-Za-z0-9_-]{16,80}$/.test(nonce)||typeof sig!=='string'||!/^[a-f0-9]{64}$/.test(sig))fail(401,'INVALID_SIGNATURE');
   if(Math.abs(this.clock()/1000-Number(ts))>300)fail(401,'SIGNATURE_EXPIRED');
   let secret,principal,requiredVersion;
@@ -200,7 +202,8 @@ export class Core {
   if(!['1','2'].includes(version)||requiredVersion===2&&version!=='2'||environment!=='sandbox'&&version!=='2')fail(401,'SIGNATURE_VERSION_REQUIRED');
   if(version==='2'&&(headers[prefix+'environment']!==environment||headers[prefix+'audience']!==audience))fail(401,'SIGNATURE_AUDIENCE_MISMATCH');
   if(version==='1'&&(headers[prefix+'environment']!==undefined||headers[prefix+'audience']!==undefined))fail(401,'SIGNATURE_VERSION_REQUIRED');
-  const message=version==='2'?canonicalV2(engine?'agency.v2':'softtech.v2',environment,audience,method,path,ts,nonce,body):canonical(engine?'agency.v1':'softtech.v1',method,path,ts,nonce,body);
+  const legacy=!engine&&prefix==='x-softtech-',operatorDomain=legacy?'softtech':'xdplay';
+  const message=version==='2'?canonicalV2(engine?'agency.v2':operatorDomain+'.v2',environment,audience,method,path,ts,nonce,body):canonical(engine?'agency.v1':operatorDomain+'.v1',method,path,ts,nonce,body);
   if(!equal(sig,mac(secret,message)))fail(401,'INVALID_SIGNATURE');
   if(this.get('SELECT 1 FROM replay_nonces WHERE key_id=? AND nonce=?',id,nonce))fail(409,'REPLAY_DETECTED');
   this.run('INSERT INTO replay_nonces VALUES(?,?,?)',id,nonce,this.clock());
@@ -239,7 +242,7 @@ export class Core {
    this.run('INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',sid,op.id,pid,gameId,op.currency,op.scale,'created',sha(token),this.vault.seal(token),now+120000,null,returnUrl,now,expires,now,g.version);
    const v2=this.operatorV2?.allowed(op)?this.operatorV2.capture(op,playerRef,sid):this.identityRehearsal?.allowed(op)?this.identityRehearsal.capture(op,playerRef,sid):{};
    const commercial=this.evidenceRehearsal&&this.identityRehearsal.allowed(op)?this.evidenceRehearsal.pinSession(op.id,gameId,sid,now):{};
-   const response={...v2,...commercial,session_id:sid,operator_id:op.id,game_id:gameId,provider:'soft-tech',core_deployment_id:this.deploymentIdentity.deployment_id,environment:this.deploymentIdentity.environment,deployment_id:this.deploymentIdentity.deployment_id,currency:op.currency,scale:op.scale,launch_url:g.origin+g.play_path+'#softtech_launch='+token,launch_expires_at:new Date(now+120000).toISOString(),expires_at:new Date(expires).toISOString()};
+   const response={...v2,...commercial,session_id:sid,operator_id:op.id,game_id:gameId,provider:'soft-tech',core_deployment_id:this.deploymentIdentity.deployment_id,environment:this.deploymentIdentity.environment,deployment_id:this.deploymentIdentity.deployment_id,currency:op.currency,scale:op.scale,launch_url:g.origin+g.play_path+'#xdplay_launch='+token,launch_expires_at:new Date(now+120000).toISOString(),expires_at:new Date(expires).toISOString()};
    this.run('INSERT INTO idempotency VALUES(?,?,?,?,?,?)',op.id,'launch',idem,fingerprint,this.vault.seal(JSON.stringify(response)),now);
    this.audit(actor,'session.created',sid,{operator_id:op.id,game_id:gameId});return response;
   });

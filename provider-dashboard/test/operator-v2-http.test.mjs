@@ -89,7 +89,7 @@ test('real HTTP HMAC v2 launches, settles and reconciles all five Core games wit
       const duplicate = await clientA.launch(body, {idempotencyKey});
       assert.deepEqual(duplicate, launch);
       assert.equal((await clientA.session(launch.session_id)).id, launch.session_id);
-      const token = new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');
+      const token = new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');
       const session = await request('/api/v4/agency-game/redeem', {token, request_id: 'redeem-http-' + engine.game}, engine);
       const options = {gameId: engine.game, operatorId: a.operator.id, sessionId: session.session_id,
         coreDeploymentId: 'core-operator-http-test'};

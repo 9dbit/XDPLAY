@@ -107,7 +107,7 @@ try{
    core=new Core(options);const created=core.createOperator({name:'Synthetic TLS Wallet',games:[game],currency:'VCOIN',scale:2,wallet_mode:'seamless',wallet_url:op.wallet_url,return_origins:['https://operator.example']},'test',{id:'fixture-core'});
    core.run('UPDATE operators SET wallet_secret=? WHERE id=?',core.vault.seal(secretA),created.operator.id);
    const launch=core.createLaunch(core.operator(created.operator.id),{game_id:game,player_ref:'commit-close',return_url:'https://operator.example'},'fixture-launch');
-   const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');
+   const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');
    const session=core.redeem({game},{token,request_id:'fixture-redeem-'+sha(token)});
    const reserve={tenant_id:created.operator.id,session_id:session.session_id,round_ref:'tls-commit-disconnect',stake:'100',max_payout:'1000'};
    await assert.rejects(core.reserve({game},reserve),code('WALLET_OUTCOME_UNKNOWN'));

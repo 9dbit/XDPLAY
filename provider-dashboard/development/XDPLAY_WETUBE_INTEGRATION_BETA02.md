@@ -55,7 +55,7 @@ Core. Identical retries return the original launch; a changed normalized payload
 under that key conflicts. Every HTTP attempt still needs a fresh HMAC nonce and
 timestamp.
 
-The returned URL carries `#softtech_launch=<token>`. The native frontend passes
+The returned URL carries `#xdplay_launch=<token>`. The native frontend passes
 that token to its own backend, which redeems it through Core. A launch token
 expires after 120 seconds; identical redemption retries use the same persisted
 request ID. The resulting session has a separate eight-hour expiry. Return launch

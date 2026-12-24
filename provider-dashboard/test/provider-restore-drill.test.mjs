@@ -38,7 +38,7 @@ test('provider application restores encrypted committed-WAL state and completes 
   const op=live.operator(issued.operator.id);
   const launchInput={game_id:'uno-luck',player_ref:'restore-fixture-player',currency:'VCOIN',return_url:'https://operator.restore-fixture.example'};
   const launch=live.createLaunch(op,launchInput,'restore-drill-launch-001');
-  const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');
+  const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');
   const session=await nativeCallback(live,engineCredential,'redeem',{token,request_id:'restore-drill-redeem-001'});
   assert.equal(live.session(session.session_id).status,'active');
 

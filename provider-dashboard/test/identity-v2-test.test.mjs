@@ -17,7 +17,7 @@ function fixture(t){
 }
 const config=(version=0,display={code:'VCOIN',scale:2,rate:{numerator:'1',denominator:'1'},symbol:'TC'})=>({expected_version:version,transaction:{code:'VCOIN',scale:2},display,locale:'en-US',rounding:'HALF_UP'});
 const launch=(core,id,game=games[0],key=random(20),ref='TEST-P000001')=>core.createLaunch(core.operator(id),{game_id:game,player_ref:ref},key);
-const token=l=>new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('softtech_launch');
+const token=l=>new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('xdplay_launch');
 const redeem=(core,l)=>core.redeem({game:l.game_id},{token:token(l),request_id:'redeem-'+sha(token(l))});
 test('activation rejects nonlocal environments before opening any database',()=>{
  for(const env of [{NODE_ENV:'production',CORE_ENVIRONMENT:'sandbox'},{NODE_ENV:'test',CORE_ENVIRONMENT:'production'},{NODE_ENV:'test',CORE_ENVIRONMENT:'preproduction'},{NODE_ENV:'test'},{NODE_ENV:'test',CORE_ENVIRONMENT:'sandbox',RAILWAY_PROJECT_ID:'sample'}])

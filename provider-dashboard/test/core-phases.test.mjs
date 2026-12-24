@@ -150,7 +150,7 @@ test('observed failed authentication and concurrent same-account charges preserv
  let core=new Core({env,phases});t.after(()=>{core.close();rmSync(dir,{recursive:true,force:true});});
  const created=core.createOperator({name:'Synthetic phase fixture',games:['uno-luck'],initial_minor:'100'}),op=created.operator;
  const launch=core.createLaunch(core.operator(op.id),{game_id:'uno-luck',player_ref:'fixture'},'phase-launch-id');
- const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('softtech_launch');
+ const token=new URLSearchParams(new URL(launch.launch_url).hash.slice(1)).get('xdplay_launch');
  const session=core.redeem({game:'uno-luck'},{token,request_id:'phase-redeem-id'});
  const path='/api/v4/agency-game/status',body='{}',signature=signer(engineSecret,'agency.v1','POST',path,body);
  const request={method:'POST',path,body,headers:{'x-agency-key':'engine-fixture','x-agency-timestamp':signature.timestamp,'x-agency-nonce':signature.nonce,'x-agency-signature':signature.signature}};

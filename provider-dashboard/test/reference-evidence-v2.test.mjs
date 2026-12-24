@@ -75,7 +75,7 @@ async function fixture(t){
 }
 function launch(f){
  const c=f.core,l=c.createLaunch(c.operator(OP),{game_id:GAME,player_ref:PLAYER},random(20));
- const token=new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('softtech_launch');
+ const token=new URLSearchParams(new URL(l.launch_url).hash.slice(1)).get('xdplay_launch');
  c.redeem({game:GAME},{token,request_id:'redeem-'+sha(token)});
  f.source.observeAccess({operator_id:OP,session_id:l.session_id,player_ref:PLAYER,game_id:GAME});
  return l;
