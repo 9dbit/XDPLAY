@@ -9,8 +9,8 @@ const legend=registry.runtimes.find(game=>game.id==='legend-ball-x1000');
 test('LegendBallX canonical domain is exact, uniquely reserved and never legacy',()=>{
   validateRuntimeRegistry(registry);
   assert(legend);
-  assert.equal(legend.canonicalOrigin,'https://legendballx.xd-play.com');
-  assert.notEqual(legend.canonicalOrigin,'https://legend-ball.xd-play.com');
+  assert.equal(legend.canonicalOrigin,'https://legendball.xd-play.com');
+  assert.notEqual(legend.canonicalOrigin,'https://legendballx.xd-play.com');
   assert.equal(legend.stagingOrigin,'https://staging-legend-ball.xd-play.com');
   assert.equal(registry.runtimes.filter(x=>x.id===legend.id).length,1);
 });
@@ -27,15 +27,15 @@ test('release gate stays closed until explicit qualifying evidence',()=>{
     assert.equal(legend.domainReady,true,'only verified custom domain may embed');
     assert.equal(legend.entryPath,'/play/');
     assert.match(legend.deploymentOrigin,/^https:\/\/[a-z0-9-]+\.up\.railway\.app$/);
-    assert.equal(gameLaunchUrl(legend),'https://legendballx.xd-play.com/play/');
-    assert.equal(gameEmbedUrl(legend),'https://legendballx.xd-play.com/play/');
-    assert.match(viewerCsp(legend),/frame-src https:\/\/legendballx\.xd-play\.com/);
+    assert.equal(gameLaunchUrl(legend),'https://legendball.xd-play.com/play/');
+    assert.equal(gameEmbedUrl(legend),'https://legendball.xd-play.com/play/');
+    assert.match(viewerCsp(legend),/frame-src https:\/\/legendball\.xd-play\.com/);
   }
 });
 test('other XDPLAY games retain existing registration and launch status',()=>{
   const expected={
     'skygate-5000':['https://skygate.xd-play.com','enabled'],
-    'mahjong-wild':['https://mahjongwild.xd-play.com','enabled'],
+    'mahjong-wild':['https://mahjong.xd-play.com','enabled'],
     'uno-luck':['https://uno.xd-play.com','enabled'],
     'gachamon':['https://gachamon.xd-play.com','staging_only']
   };
