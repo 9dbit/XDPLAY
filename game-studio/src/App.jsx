@@ -1,4 +1,3 @@
-import {editorId} from './editor-id.mjs';
 import {validateExisting,editorId} from './legacy-project.mjs';
 import {Track} from './StudioWorkspaces.jsx';
 import SoundLibrary from './SoundLibrary.jsx';
