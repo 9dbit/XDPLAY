@@ -401,7 +401,7 @@ function App() {
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
       <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
-      <div className="top-right"><span className="draft-pill"><Check size={13} />Local draft</span>
+      <div className="top-right"><a className="export-project-button" href="?workspace=publish-visual">Publish Visual · 5 games</a><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
         <button className="export-project-button" title="Export project JSON" onClick={exportProject}><Save size={14}/> Export JSON</button>
@@ -511,3 +511,4 @@ function App() {
   </div>;
 }
 export default App;
+
