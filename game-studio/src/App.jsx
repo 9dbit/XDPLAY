@@ -1,3 +1,5 @@
+import {validateExisting} from './legacy-project.mjs';
+import {Track} from './StudioWorkspaces.jsx';
 import ExistingProjectToolbar from './ExistingProjectToolbar.jsx';
 import {createNudgeController} from './asset-nudge.mjs';
 import {fonts} from './visual-schema.mjs';
@@ -58,13 +60,14 @@ const safeLoad = () => {
     if (!p || !Array.isArray(p.layers) || !p.canvas || !p.audio || !p.economy || !p.brand) throw Error("invalid");
     if (isAtlantis) {
       const fresh = defaultDraft();
-      if (p.gameId !== ATLANTIS_GAME || p.adapterVersion !== 2 || p.layers.length !== fresh.layers.length) return fresh;
+      if (p.gameId !== ATLANTIS_GAME || p.adapterVersion !== 2 ) return fresh;
+      validateExisting(p);
       const oldById = new Map(p.layers.map(l => [l.id, l]));
       if (fresh.layers.some(l => !oldById.has(l.id))) return fresh;
       return { ...p, animation:p.animation?validateAtlantisAnimation(p.animation):fresh.animation,spinMotion:normalizeAtlantisSpinMotion(p.spinMotion), layers: fresh.layers.map(f => ({
         ...oldById.get(f.id), ...(window.AtlantisRefinementCanMigrate?.(p.layers)?window.AtlantisRefinementLegacyRect?.(oldById.get(f.id),f)||{}:{}), asset: f.asset, src: f.src, caption: f.caption,
         type: f.type, atlas: f.atlas, initialGrid: f.initialGrid, engineCircle: f.engineCircle, engineW:f.engineW,engineH:f.engineH
-      })) };
+      })).concat(p.layers.filter(l=>!fresh.layers.some(f=>f.id===l.id))) };
     }
     return p;
   } catch { return defaultDraft(); }
@@ -417,7 +420,7 @@ function App() {
     {context&&<div role="menu" className="existing-context" style={{left:context.x,top:context.y}}><button role="menuitem" onClick={()=>{copied.current=structuredClone(project.layers.find(l=>l.id===context.id));setContext(null);}}>Copy</button><button role="menuitem" onClick={()=>duplicate(project.layers.find(l=>l.id===context.id))}>Duplicate</button><button role="menuitem" disabled={!copied.current} onClick={()=>duplicate(copied.current)}>Paste</button><button role="menuitem" onClick={()=>{removeLayer();setContext(null);}}>Remove</button><button onClick={()=>setContext(null)}>Close</button></div>}
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
-      <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
+      <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.set("game",e.target.value);location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option>{[["uno-luck","UNO LUCK"],["mahjong-wild","Mahjong Wild"],["skygate-5000","Skygate 5000"],["legend-ball-x1000","Legend Ball x1000"]].map(([id,name])=><option value={id} key={id}>{name}</option> )}</select></div>
       <div className="top-right"><a className="export-project-button" href="?workspace=native-layout&game=empire-of-atlantis">Native Layout · 5 games</a><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
@@ -500,16 +503,17 @@ function App() {
       </aside>
     </StudioGrid>}
     {tab === "audio" && <div className="simple-workspace">
-      <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Upload local sample tracks and tune mix levels. Assets and triggers will connect to the runtime later.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
+      <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Event tracks and mixer settings are saved with this project. Audition, trim, loop, solo and adjust playback speed in the draft.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
       <div className="audio-list">{project.audio.map(t => <section className="audio-track soft-panel" key={t.id}><div className="audio-title"><Music2 size={18}/><strong>{t.name}</strong><span>{t.muted ? "Muted" : t.volume + "%"}</span><Button title={t.muted ? "Unmute" : "Mute"} onClick={() => patchAudio(t.id, { muted: !t.muted })}>{t.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}</Button></div>
         <label className="range-field"><span>Volume</span><input type="range" min={0} max={100} value={t.volume} onChange={e => patchAudio(t.id, { volume: int(e.target.value) })}/></label>
         <input type="file" accept="audio/*" aria-label={"Upload " + t.name} onChange={e => triggerAudio(t.id, e.target.files?.[0])}/>
-        {audioFiles[t.id] ? <audio ref={el => { audioRefs.current[t.id] = el; }} controls src={audioFiles[t.id]}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
+        {audioFiles[t.id] ? <Track track={{...t,src:audioFiles[t.id]}} soloed={project.audio.some(a=>a.solo)} onChange={v=>{if(v)patchAudio(t.id,v);else{patchAudio(t.id,{src:undefined});setAudioFiles(p=>{const n={...p};delete n[t.id];return n;});}}}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
       </section>)}</div>
     </div>}
     {tab === "economy" && <div className="simple-workspace economy-workspace">
       <div className="workspace-intro"><div><h2>Economy & Math Lab</h2><p>Keep draft game parameters separate from visuals. These are not certified mathematical outcomes.</p></div><span className="soft-tag danger"><AlertTriangle size={14}/> NOT VERIFIED</span></div>
-      <section className="economy-card soft-panel"><GroupTitle>DRAFT GAME CONFIGURATION</GroupTitle><div className="economy-fields">
+      <section className="economy-card soft-panel"><GroupTitle>01 / Currency & betting</GroupTitle><div className="economy-fields"><Field label="Currency source" value={project.economy.currencySource||'Demo credits'} onChange={v=>patch('economy',{currencySource:v})}/><Field label="Currency code" value={project.economy.currencyCode||'DCR'} onChange={v=>patch('economy',{currencyCode:v})}/>{[['denomination','Denomination',1],['defaultBet','Default bet',2],['maxWin','Maximum win multiplier',5000]].map(([key,label,value])=><Field key={key} label={label} type="number" value={project.economy[key]??value} onChange={v=>patch('economy',{[key]:v})}/>)}</div></section>
+      <section className="economy-card soft-panel"><GroupTitle>02 / Slot mathematics brief</GroupTitle><div className="economy-fields">
         <Field label="Minimum bet" type="number" min={1} value={project.economy.minBet} onChange={v => patch("economy", { minBet: v })}/>
         <Field label="Maximum bet" type="number" min={1} value={project.economy.maxBet} onChange={v => patch("economy", { maxBet: v })}/>
         <Field label="Reels" type="number" min={1} value={project.economy.reels} onChange={v => patch("economy", { reels: v })}/>
@@ -517,11 +521,12 @@ function App() {
         <Field label="Paylines" type="number" min={1} value={project.economy.paylines} onChange={v => patch("economy", { paylines: v })}/>
         <Field label="Target RTP (%)" type="number" min={0} max={100} step={.1} value={project.economy.targetRtp} onChange={v => patch("economy", { targetRtp: v })}/>
       </div></section>
-      <section className="economy-notice soft-panel"><AlertTriangle size={24}/><div><strong>Simulation not connected</strong><p>Target RTP is a design target, not measured RTP. No math model, RNG audit, or simulated-spin proof exists in this V1 editor. Production approval is blocked until independent math, security, wallet and performance tests pass.</p></div></section>
+      <section className="economy-card soft-panel"><GroupTitle>03 / Bonus & jackpot design</GroupTitle><div className="economy-fields">{[['volatility','Volatility profile',['Low','Medium','High']],['bonusFeature','Bonus feature',['Disabled','Free spins (design only)']],['jackpotMode','Jackpot mode',['Disabled','Design only']]].map(([key,label,choices])=><label className="field" key={key}><span>{label}</span><select value={project.economy[key]||choices[0]} onChange={e=>patch('economy',{[key]:e.target.value})}>{choices.map(c=><option key={c}>{c}</option>)}</select></label>)}<Field label="Bonus spins" type="number" value={project.economy.bonusSpins??10} onChange={v=>patch('economy',{bonusSpins:v})}/><Field label="Contribution (basis points)" type="number" value={project.economy.contributionBps??0} onChange={v=>patch('economy',{contributionBps:v})}/></div></section>
+      <section className="economy-notice soft-panel"><AlertTriangle size={24}/><div><strong>Simulation not connected</strong><p>Target RTP is a design target, not measured RTP. No math model, RNG audit, or simulated-spin proof exists in this V1 editor. These planning values do not modify published economy or wallet settings.</p></div></section>
       <button className="secondary-button" onClick={() => downloadBlob(new Blob([JSON.stringify(project.economy, null, 2)], { type: "application/json" }), "xdplay-economy-draft.json")}><Download size={15}/> Export draft configuration</button>
     </div>}
     {tab === "brand" && <BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })} isAtlantis={isAtlantis}/>}
-    <footer className="app-status"><span><span className="status-dot"/> Studio V1 · isolated branch</span><span>{tab === "visual" ? device + " canvas · " + canvas.zoom + "% zoom" : names[tab]} </span><span>Browser-local draft · {window.location.hostname.endsWith(".up.railway.app") ? "Railway staging" : "Local preview"}</span></footer>
+    <footer className="app-status"><span><span className="status-dot"/> Existing Studio · restored</span><span>{tab === "visual" ? device + " canvas · " + canvas.zoom + "% zoom" : names[tab]} </span><span>Private draft · explicit publication</span></footer>
   </div>;
 }
 export default App;

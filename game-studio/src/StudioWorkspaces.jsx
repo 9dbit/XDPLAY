@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {economyErrors} from './project-model.mjs';
 export function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f);});
-function Track({track,onChange,soloed}){
+export function Track({track,onChange,soloed}){
  const ref=useRef(null),[playing,setPlaying]=useState(false),[position,setPosition]=useState(0),[duration,setDuration]=useState(0),[error,setError]=useState('');
  useEffect(()=>{const a=ref.current;if(!a)return;a.volume=track.volume/100;a.muted=track.muted||(soloed&&!track.solo);a.playbackRate=track.rate||1;},[track,soloed]);
  function time(){const a=ref.current;if(!a)return;const end=track.end||a.duration;if(a.currentTime>=end){if(track.loop){a.currentTime=track.start||0;a.play().catch(e=>setError(e.message));}else{a.pause();setPlaying(false);}}setPosition(a.currentTime);}
