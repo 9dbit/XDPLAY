@@ -1,4 +1,5 @@
 import registry from './visual-registry.json' with {type:'json'};
+import {validateMedia,audioDocument,brandDocument} from './studio-media-schema.mjs';
 import {validateDesign} from './visual-schema.mjs';
 export const format='xdplay.studio.project.v2';
 export const canonical=v=>JSON.stringify(sort(v));
@@ -17,9 +18,8 @@ export function validateProject(p){
  if(Object.keys(w).some(k=>!['canvas','audio','economy','brand'].includes(k)))throw Error('Unknown workspace section.');
  if(w.canvas&&(!['mobile','desktop','tablet'].includes(w.canvas.device)||!Number.isFinite(w.canvas.zoom)||w.canvas.zoom<25||w.canvas.zoom>200||!['clean','grid','dots'].includes(w.canvas.grid)||typeof w.canvas.snap!=='boolean'||w.canvas.scene&&!['game','splash'].includes(w.canvas.scene)))throw Error('Invalid canvas settings.');
  if(w.economy&&Object.values(w.economy).some(v=>typeof v!=='number'||!Number.isFinite(v)))throw Error('Invalid economy planning values.');
- if(w.brand&&(['name','description','url'].some(k=>typeof w.brand[k]!=='string'||w.brand[k].length>500)||!/^#[a-f0-9]{6}$/i.test(w.brand.accent)))throw Error('Invalid brand workspace.');
- if(w.audio&&(!Array.isArray(w.audio)||w.audio.length>32))throw Error('Invalid audio tracks.');
- for(const t of w.audio||[]){if(typeof t.id!=='string'||typeof t.name!=='string'||t.name.length>100||!Number.isFinite(t.volume)||t.volume<0||t.volume>100||t.src&&(!/^data:audio\/(mpeg|mp3|wav|x-wav|ogg|webm);base64,[A-Za-z0-9+/]+={0,2}$/.test(t.src)||t.src.length>11e6))throw Error('Invalid local audio track.');}
+ if(w.brand)validateMedia('brand',brandDocument(w.brand));
+ if(w.audio)validateMedia('audio',audioDocument(w.audio));
  return {...structuredClone(p),design:upgradeDesign(p.design),workspace:{...defaultWorkspace(),...w,canvas:{...defaultWorkspace().canvas,...w.canvas}},remoteCheckpoint:p.remoteCheckpoint||null};
 }
 export function resizeRect(r,corner,dx,dy,lockRatio=false){
