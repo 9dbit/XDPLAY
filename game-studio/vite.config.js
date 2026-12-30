@@ -1,9 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Permit only the dedicated Studio staging hostname. Keep Vite's host
-// checks enabled instead of allowing arbitrary Host headers.
-const stagingHosts = ["game-studio-web-staging.up.railway.app"];
+// Both Studio deployments use this build. The private deployment is the
+// origin behind studio.xd-play.com's existing Cloudflare Tunnel/Access.
+const stagingHosts = [
+  "game-studio-web-staging.up.railway.app",
+  "studio.xd-play.com",
+  "xdplay-studio-private.railway.internal",
+  "healthcheck.railway.app",
+];
 
 export default defineConfig({
   plugins: [react()],
@@ -16,3 +21,4 @@ export default defineConfig({
     allowedHosts: stagingHosts,
   },
 });
+
