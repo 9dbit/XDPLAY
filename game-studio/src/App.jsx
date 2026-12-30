@@ -1,3 +1,4 @@
+import {editorId} from './editor-id.mjs';
 import {validateExisting,editorId} from './legacy-project.mjs';
 import {Track} from './StudioWorkspaces.jsx';
 import SoundLibrary from './SoundLibrary.jsx';
@@ -502,7 +503,7 @@ function App() {
     </StudioGrid>}
     {tab === "audio" && <div className="simple-workspace">
       <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Event tracks and mixer settings are saved with this project. Audition, trim, loop, solo and adjust playback speed in the draft.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
-      <p role="status">{audioBusy?'Checking audio file…':audioStatus}</p><SoundLibrary onStatus={setAudioStatus} onAdd={async(t,effect)=>{const match=project.audio.find(a=>a.id===effect.slot&&!audioSource(a));const next=match?project.audio.map(a=>a.id===match.id?{...a,src:t.src,rate:1,start:0,end:0,loop:false}:a):[...project.audio,{...t,id:'sfx_'+crypto.randomUUID().replaceAll('-','')}];checkAudioBudget(next);commit(p=>({...p,audio:next}));}}/>
+      <p role="status">{audioBusy?'Checking audio file…':audioStatus}</p><SoundLibrary onStatus={setAudioStatus} onAdd={async(t,effect)=>{const match=project.audio.find(a=>a.id===effect.slot&&!audioSource(a));const next=match?project.audio.map(a=>a.id===match.id?{...a,src:t.src,rate:1,start:0,end:0,loop:false}:a):[...project.audio,{...t,id:'sfx_'+editorId()}];checkAudioBudget(next);commit(p=>({...p,audio:next}));}}/>
       <div className="audio-list">{project.audio.map(t => <section className="audio-track soft-panel" key={t.id}><div className="audio-title"><Music2 size={18}/><strong>{t.name}</strong><span>{t.muted ? "Muted" : t.volume + "%"}</span><Button title={t.muted ? "Unmute" : "Mute"} onClick={() => patchAudio(t.id, { muted: !t.muted })}>{t.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}</Button></div>
         <label className="range-field"><span>Volume</span><input type="range" min={0} max={100} value={t.volume} onChange={e => patchAudio(t.id, { volume: int(e.target.value) })}/></label>
         <input type="file" accept=".mp3,.wav,.ogg,.webm,audio/*" disabled={audioBusy} aria-label={"Upload " + t.name} onChange={e => {triggerAudio(t.id,e.target.files?.[0]);e.target.value="";}}/>

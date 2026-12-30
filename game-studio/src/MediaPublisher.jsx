@@ -7,7 +7,7 @@ export default function MediaPublisher({channel,project,bridge,onMetadata,onRest
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState(null),[digest,setDigest]=useState('');
  const remote=project.remoteMedia?.[channel],head=state?.history?.find(h=>h.project_id===project.id);
  const saved=remote?.content===content,active=state?.active,published=!!(active?.id!=='baseline'&&active?.project_id===project.id&&active?.digest===digest);
- useEffect(()=>{let alive=true;crypto.subtle.digest('SHA-256',new TextEncoder().encode(content)).then(b=>{if(alive)setDigest([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''));});return()=>{alive=false;};},[content]);
+ useEffect(()=>{let alive=true;if(!globalThis.crypto?.subtle){setDigest('');return()=>{alive=false;};}crypto.subtle.digest('SHA-256',new TextEncoder().encode(content)).then(b=>{if(alive)setDigest([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''));});return()=>{alive=false;};},[content]);
  useEffect(()=>{let alive=true;setState(null);fetch('https://core.xd-play.com/visual/'+project.game+'/'+channel,{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error('Status unavailable');return r.json();}).then(active=>{if(alive)setState({active,history:[]});}).catch(()=>{});return()=>{alive=false;};},[project.game,project.id,channel]);
  const call=(action,input)=>bridge.request(project.game,action,input,channel);
  async function read(){const s=await call('read');setState(s);return s;}
