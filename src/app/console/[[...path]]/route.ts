@@ -6,6 +6,7 @@ const mount = "/console";
 const staffCookie = "__Secure-xdplay_console";
 const assets = new Set([
   "/app.js", "/staff.js", "/style.css", "/core.css",
+  "/visual-bridge.html", "/visual-bridge.js",
   "/xdplay-logo-locked.webp", "/logo.png", "/Minecraft.woff2",
 ]);
 
