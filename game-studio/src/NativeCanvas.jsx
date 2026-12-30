@@ -6,6 +6,9 @@ import {resizeRect} from './project-model.mjs';
 
 export function staticPreview(game,scene='game'){
  const doc=new DOMParser().parseFromString(previews[game],'text/html'),origin=registry[game].origin;
+ // Static previews remove game scripts, so their boot completion never runs.
+ // Enter only the isolated preview document; no runtime game state is changed.
+ if(doc.documentElement.hasAttribute('data-boot'))doc.documentElement.setAttribute('data-boot','entered');
  doc.querySelectorAll('script,iframe,object,embed,audio,video,source,form,base,meta[http-equiv]').forEach(n=>n.remove());
  doc.querySelectorAll('.is-booting,.is-loading').forEach(n=>n.classList.remove('is-booting','is-loading'));doc.querySelectorAll('*').forEach(n=>{for(const a of [...n.attributes]){if(/^on/i.test(a.name)||['srcdoc','action','formaction','integrity','inert','autofocus'].includes(a.name))n.removeAttribute(a.name);else if(['src','href','poster'].includes(a.name)){try{const u=new URL(a.value,origin);if(['https:','data:'].includes(u.protocol))n.setAttribute(a.name,u.href);else n.removeAttribute(a.name);}catch{n.removeAttribute(a.name);}}}if(n.tagName==='A')n.removeAttribute('href');});
  const base=doc.createElement('base');base.href=origin;doc.head.prepend(base);
