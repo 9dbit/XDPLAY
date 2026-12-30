@@ -94,7 +94,47 @@
       "class-celebration-preview": ".celebration-preview",
       "class-celebration-continue": ".celebration-continue",
       "id-celebration-continue": "#celebration-continue"
-    }
+    },
+    "assets": {
+      "asset_749d39f17f5a1d3b": {
+        "url": "https://uno.xd-play.com/assets/boot-softtech.webp",
+        "name": "Soft Tech"
+      },
+      "asset_d6698646d4f56570": {
+        "url": "https://uno.xd-play.com/assets/boot-uno-banner.webp",
+        "name": "UNO LUCK"
+      },
+      "asset_5a0d7f0aa95e0ad2": {
+        "url": "https://uno.xd-play.com/assets/art/v1/logo.webp",
+        "name": "UNO LUCK"
+      },
+      "asset_f70fd2574ea433fe": {
+        "url": "https://uno.xd-play.com/assets/art/v1/avatar.webp",
+        "name": "avatar.webp"
+      },
+      "asset_1856e385e14fb98d": {
+        "url": "https://uno.xd-play.com/assets/art/v4/color-match.webp",
+        "name": "color-match.webp"
+      },
+      "asset_66fac31545c426f7": {
+        "url": "https://uno.xd-play.com/assets/art/v2/wheel-dragon.webp",
+        "name": "wheel-dragon.webp"
+      },
+      "asset_459df9c32c4acf49": {
+        "url": "https://uno.xd-play.com/assets/art/v3/tier-5.webp",
+        "name": "Ilustrasi peringkat celebration"
+      }
+    },
+    "containers": {
+      "root": "#game-shell"
+    },
+    "origin": "https://uno.xd-play.com/play/",
+    "width": 393,
+    "height": 852,
+    "supported_adapters": [
+      "visual-v1",
+      "visual-v2"
+    ]
   },
   "mahjong-wild": {
     "name": "MAHJONG WILD",
@@ -206,7 +246,47 @@
       "id-soft-tech-status": "#soft-tech-status",
       "class-soft-tech-status": ".soft-tech-status",
       "id-soft-tech-continue": "#soft-tech-continue"
-    }
+    },
+    "assets": {
+      "asset_34a2adfaa73c9fcc": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/spin-disc.webp",
+        "name": "spin-disc.webp"
+      },
+      "asset_0a399be4a59c03ba": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/tiles/M-normal.webp",
+        "name": "M-normal.webp"
+      },
+      "asset_b1adbb3ebe1c88ac": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/tiles/W-normal.webp",
+        "name": "W-normal.webp"
+      },
+      "asset_8dbbf5807d8cd949": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/tiles/B-normal.webp",
+        "name": "B-normal.webp"
+      },
+      "asset_a7a351ce97662645": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/tiles/N-normal.webp",
+        "name": "N-normal.webp"
+      },
+      "asset_3ccc7de0d9d1a047": {
+        "url": "https://mahjong.xd-play.com/assets/approved-v082/tiles/O-normal.webp",
+        "name": "O-normal.webp"
+      },
+      "asset_4c3de97e10cddd29": {
+        "url": "https://mahjong.xd-play.com/assets/reel-v083/boot-softtech.webp",
+        "name": "Soft Tech"
+      }
+    },
+    "containers": {
+      "root": "#game-stage"
+    },
+    "origin": "https://mahjong.xd-play.com/play/",
+    "width": 393,
+    "height": 852,
+    "supported_adapters": [
+      "visual-v1",
+      "visual-v2"
+    ]
   },
   "skygate-5000": {
     "name": "SKYGATE 5000",
@@ -378,7 +458,39 @@
       "id-featureAmount": "#featureAmount",
       "id-featureDescription": "#featureDescription",
       "id-featureContinue": "#featureContinue"
-    }
+    },
+    "assets": {
+      "asset_39156c7ea2042e65": {
+        "url": "https://skygate.xd-play.com/play/assets/splash/storm-guardian.jpeg",
+        "name": "storm-guardian.jpeg"
+      },
+      "asset_d813f4cfb992a868": {
+        "url": "https://skygate.xd-play.com/play/assets/scene/logo.png",
+        "name": "Skygate"
+      },
+      "asset_c3f9c67918ca0dbd": {
+        "url": "https://skygate.xd-play.com/play/assets/splash/xdplay-logo-locked.webp",
+        "name": "XDPLAY"
+      },
+      "asset_595d1c6d1c5a2a85": {
+        "url": "https://skygate.xd-play.com/play/assets/scene/hero_composite_reference.jpg",
+        "name": "SKYGATE \u2014 penjaga langit di antara kuil dan kilat"
+      },
+      "asset_7dacdd7b5c47847d": {
+        "url": "https://skygate.xd-play.com/play/assets/ui/spin_button_clean.svg?v=0.14.3",
+        "name": "spin_button_clean.svg?v=0.14.3"
+      }
+    },
+    "containers": {
+      "root": "main.game"
+    },
+    "origin": "https://skygate.xd-play.com/play/",
+    "width": 393,
+    "height": 852,
+    "supported_adapters": [
+      "visual-v1",
+      "visual-v2"
+    ]
   },
   "empire-of-atlantis": {
     "name": "EMPIRE OF ATLANTIS",
@@ -554,7 +666,79 @@
       "id-featureAmount": "#featureAmount",
       "id-featureDescription": "#featureDescription",
       "id-featureContinue": "#featureContinue"
-    }
+    },
+    "assets": {
+      "asset_05a64b3fefa63bfe": {
+        "url": "https://atlantis.xd-play.com/play/assets/splash/atlantis-loading-alpha10.webp",
+        "name": "atlantis-loading-alpha10.webp"
+      },
+      "asset_cc24fd80ba50ef96": {
+        "url": "https://atlantis.xd-play.com/play/assets/custom/atlantis-logo.webp?v=alpha16.1",
+        "name": "Empire of Atlantis"
+      },
+      "asset_bbb842e57fe80b8c": {
+        "url": "https://atlantis.xd-play.com/play/assets/custom/xdplay-logo-locked.webp",
+        "name": "XDPLAY"
+      },
+      "asset_aef263861037f3d7": {
+        "url": "https://atlantis.xd-play.com/play/assets/splash/atlantis-play-gold-alpha16.webp",
+        "name": "atlantis-play-gold-alpha16.webp"
+      },
+      "asset_0a99300dd200d515": {
+        "url": "https://atlantis.xd-play.com/play/assets/custom/atlantis-background.webp",
+        "name": "Atlantis \u2014 penjaga lautan"
+      },
+      "asset_7f79579b51f46a80": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/info.webp",
+        "name": "info.webp"
+      },
+      "asset_fd74f2e84d6017d5": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/bet_menu.webp",
+        "name": "bet_menu.webp"
+      },
+      "asset_fedc0b9fd32da007": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/minus.webp",
+        "name": "minus.webp"
+      },
+      "asset_d76010194e663669": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/plus.webp",
+        "name": "plus.webp"
+      },
+      "asset_187ac3de8e1d473f": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/auto.webp",
+        "name": "auto.webp"
+      },
+      "asset_4e0f31838c245a1c": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/spin_button.webp",
+        "name": "spin_button.webp"
+      },
+      "asset_6c29f578400f8c59": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/spin_rotor.webp",
+        "name": "spin_rotor.webp"
+      },
+      "asset_2bbf43dd4e923ba5": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/turbo.webp",
+        "name": "turbo.webp"
+      },
+      "asset_5371082e3f6ad28f": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/menu.webp",
+        "name": "menu.webp"
+      },
+      "asset_3ec3145b10cc12fa": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/sound.webp",
+        "name": "sound.webp"
+      }
+    },
+    "containers": {
+      "root": "main.game"
+    },
+    "origin": "https://atlantis.xd-play.com/play/",
+    "width": 393,
+    "height": 852,
+    "supported_adapters": [
+      "visual-v1",
+      "visual-v2"
+    ]
   },
   "legend-ball-x1000": {
     "name": "LEGEND BALL X1000",
@@ -738,6 +922,66 @@
       "id-featureAmount": "#featureAmount",
       "id-featureDescription": "#featureDescription",
       "id-featureContinue": "#featureContinue"
-    }
+    },
+    "assets": {
+      "asset_989fafd7f0c426b1": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-raster/hero.png",
+        "name": "hero.png"
+      },
+      "asset_7f0cfa11955f880d": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-raster/dragon.png",
+        "name": "dragon.png"
+      },
+      "asset_09457ec286ca9ef3": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-cinematics/scene-ember-warrior.webp",
+        "name": "scene-ember-warrior.webp"
+      },
+      "asset_dfe12aff2178ce43": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/background.webp",
+        "name": "background.webp"
+      },
+      "asset_e474ad3bb4b6746c": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/dragon.webp",
+        "name": "dragon.webp"
+      },
+      "asset_9c31df36d94e98d2": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/character.webp",
+        "name": "character.webp"
+      },
+      "asset_2c462c56358ae5cf": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/thunder.webp",
+        "name": "thunder.webp"
+      },
+      "asset_0eec745b97607950": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/logo.webp",
+        "name": "logo.webp"
+      },
+      "asset_c07af7c73b9042fe": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-splash/sources/enter-button.webp",
+        "name": "enter-button.webp"
+      },
+      "asset_62194b88f988b0b0": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-raster/logo.png",
+        "name": "LEGEND BALL X1000"
+      },
+      "asset_b2824da0022f5ebe": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-raster/background.png",
+        "name": "Aster Varn, rune knight, facing the crystalline leviathan Veylorn"
+      },
+      "asset_c041717e91c3281c": {
+        "url": "https://legendball.xd-play.com/play/assets/legend-raster/spin.png",
+        "name": "spin.png"
+      }
+    },
+    "containers": {
+      "root": "main.game"
+    },
+    "origin": "https://legendball.xd-play.com/play/",
+    "width": 393,
+    "height": 852,
+    "supported_adapters": [
+      "visual-v1",
+      "visual-v2"
+    ]
   }
 }

@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+test.use({launchOptions:{...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-sandbox']},viewport:{width:1600,height:1000}});
+test.beforeEach(async({page})=>{await page.route('https://core.xd-play.com/visual/*',async route=>route.fulfill({json:{game:route.request().url().split('/').at(-1),id:'baseline',css:'',nodes:[]},headers:{'Access-Control-Allow-Origin':'*'}}));await page.goto(process.env.STUDIO_TEST_URL||'http://localhost:5173');});
+test('project checkpoints, text editing, corner resize, duplicate and rollback',async({page})=>{
+ await page.getByRole('button',{name:'Text',exact:true}).click();
+ await page.getByLabel('Layer text',{exact:true}).fill('Checkpoint title');await page.getByLabel('Asset font',{exact:true}).selectOption('Georgia');await page.getByLabel('Asset font size',{exact:true}).fill('36');
+ const corner=page.getByRole('button',{name:'Resize se corner'});await expect(corner).toBeVisible();const b=await corner.boundingBox();await page.mouse.move(b.x+5,b.y+5);await page.mouse.down();await page.mouse.move(b.x+65,b.y+25);await page.mouse.up();await expect(page.getByLabel('Asset width',{exact:true})).toHaveValue('340');
+ await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('status')).toContainText('Checkpoint saved');
+ await page.locator('.studio-layer.selected').click({button:'right'});await expect(page.getByRole('menuitem',{name:/Copy/})).toBeVisible();await page.getByRole('menuitem',{name:/Duplicate/}).click();await expect(page.locator('.studio-layer').filter({hasText:'New text copy'})).toHaveCount(1);
+ await page.getByLabel('Layer text',{exact:true}).fill('Changed duplicate');await page.getByRole('button',{name:'Checkpoints',exact:true}).click();await page.getByRole('button',{name:'Restore checkpoint',exact:true}).first().click();await expect(page.locator('.studio-layer').filter({hasText:'New text copy'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Open Project',exact:true}).click();await expect(page.locator('.studio-project-card')).toHaveCount(5);await page.getByRole('button',{name:/MAHJONG WILD.*Native game bundle/i}).click();await page.getByRole('button',{name:'Checkpoints',exact:true}).click();await expect(page.getByText('No checkpoints for this file yet.',{exact:false})).toBeVisible();
+});
+test('wide workspaces, animation controls, project import restrictions and responsive panels',async({page})=>{
+ await page.getByRole('button',{name:'Shape',exact:true}).click();await page.getByRole('button',{name:'Animation Studio',exact:true}).click();await page.getByLabel('Animation duration',{exact:true}).fill('1200');await page.getByRole('button',{name:'Preview animation',exact:true}).click();await expect(page.getByRole('button',{name:'Pause animation',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Audio Studio',exact:true}).click();await expect(page.getByRole('button',{name:'Import audio',exact:true})).toBeVisible();expect(await page.locator('.studio-full-workspace').evaluate(e=>e.clientWidth)).toBe(1600);
+ await page.getByRole('button',{name:'Economy Lab',exact:true}).click();await page.getByLabel('Maximum bet',{exact:true}).fill('200');await expect(page.locator('dd').first()).toHaveText('1 – 200');
+ await page.getByRole('button',{name:'Brand & Share',exact:true}).click();await page.getByLabel('Brand display name',{exact:true}).fill('Custom brand');await expect(page.locator('.studio-share-preview h2')).toHaveText('Custom brand');
+ await page.getByRole('button',{name:'Visual Editor',exact:true}).click();await page.getByRole('separator',{name:'Resize layers sidebar'}).focus();await page.keyboard.press('ArrowRight');expect(await page.locator('.studio-left').evaluate(e=>Math.round(e.getBoundingClientRect().width))).toBe(319);
+ await page.setViewportSize({width:393,height:852});await expect(page.getByRole('button',{name:'Save',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(393);
+});
