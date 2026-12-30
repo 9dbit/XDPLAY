@@ -1,14 +1,15 @@
+import {editorId} from './editor-id.mjs';
 import registry from './visual-registry.json' with {type:'json'};
 import {validateMedia,audioDocument,brandDocument} from './studio-media-schema.mjs';
 import {validateDesign} from './visual-schema.mjs';
 export const format='xdplay.studio.project.v2';
 export const canonical=v=>JSON.stringify(sort(v));
 function sort(v){return Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;}
-export const freshDesign=game=>({schema_version:2,game,adapter:'visual-v2',elements:{},nodes:[],animations:[]});
-export function upgradeDesign(d){return {...structuredClone(d),schema_version:2,adapter:'visual-v2',nodes:d.nodes||[],animations:d.animations||[]};}
+export const freshDesign=game=>({schema_version:3,game,adapter:'visual-v3',elements:{},nodes:[],animations:[]});
+export function upgradeDesign(d){return {...structuredClone(d),schema_version:3,adapter:'visual-v3',nodes:d.nodes||[],animations:d.animations||[]};}
 export const defaultWorkspace=()=>({canvas:{device:'mobile',zoom:75,grid:'clean',snap:false,scene:'game'},audio:[],economy:{minBet:1,maxBet:100,rows:3,reels:5,paylines:20,targetRtp:96},brand:{name:'',description:'',url:'',accent:'#0d99ff'}});
 export function newProject(game,design=freshDesign(game)){
- return{format,id:'project_'+crypto.randomUUID(),name:registry[game].name+' design',game,design:upgradeDesign(design),workspace:defaultWorkspace(),remoteCheckpoint:null};
+ return{format,id:'project_'+editorId(),name:registry[game].name+' design',game,design:upgradeDesign(design),workspace:defaultWorkspace(),remoteCheckpoint:null};
 }
 export function validateProject(p){
  if(!p||p.format!==format||!registry[p.game]||!/^[a-zA-Z0-9_-]{6,100}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.length>100)throw Error('Choose a valid Universal Studio project bundle.');
@@ -34,7 +35,7 @@ async function useStore(store,mode,fn){const d=await db();try{return await new P
 export const files=()=>useStore('projects','readonly',s=>s.getAll());
 export const checkpoints=async id=>(await useStore('checkpoints','readonly',s=>s.getAll())).filter(c=>c.project.id===id).sort((a,b)=>b.created_at-a.created_at);
 export async function saveCheckpoint(project,label){
- const p=validateProject(project),cp={id:'checkpoint_'+crypto.randomUUID(),created_at:Date.now(),label:label||'Saved checkpoint',project:p};
+ const p=validateProject(project),cp={id:'checkpoint_'+editorId(),created_at:Date.now(),label:label||'Saved checkpoint',project:p};
  await useStore('checkpoints','readwrite',s=>s.put(cp));await useStore('projects','readwrite',s=>s.put({...p,saved_at:cp.created_at}));return cp;
 }
 export async function importCheckpoints(p,history=[]){for(const cp of history.slice(0,100)){if(cp.project?.id!==p.id||!Number.isFinite(cp.created_at))continue;try{await useStore('checkpoints','readwrite',s=>s.put({...cp,project:validateProject(cp.project)}));}catch{}}await useStore('projects','readwrite',s=>s.put(validateProject(p)));}

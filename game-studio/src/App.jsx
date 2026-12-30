@@ -134,10 +134,10 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
     </div>;
   } else if (layer.type === "button") {
     view = <div className="game-button" style={{ background: layer.fill }}>{layer.text || "BUTTON"}</div>;
-  } else if (layer.type === "image" && isAtlantis && layer.id==="reelframe" && frameRows?.every(n=>n>=0)) {
+  } else if (layer.type === "image" && isAtlantis && layer.id==="reelframe" && !layer.replacedImage && frameRows?.every(n=>n>=0)) {
     view=<div className="atl-frame-slices">{window.AtlantisRefinement.frameSliceRects(frameRows).map((part,i)=><img key={i} className="atl-frame-slice" alt="" draggable={false} style={{top:part.top+"px",height:part.height+"px"}} src={import.meta.env.BASE_URL+"atlantis-animation/assets/alpha23/frame-"+(i+1)+".webp"}/>)}</div>;
   } else if (layer.type === "image") {
-    view = <>{isAtlantis&&layer.id==="guardian"?<AtlantisMotionGuardian layer={layer}/>:isAtlantis&&layer.id==="sky"?<AtlantisOceanPreview layer={layer}/>:<img alt={layer.name} draggable={false} className="stage-image" src={layer.src} />}{layer.caption&&<span className="atlantis-layer-caption">{layer.caption}</span>}</>;
+    view = <>{isAtlantis&&layer.id==="guardian"&&!layer.replacedImage?<AtlantisMotionGuardian layer={layer}/>:isAtlantis&&layer.id==="sky"&&!layer.replacedImage?<AtlantisOceanPreview layer={layer}/>:<img alt={layer.name} draggable={false} className="stage-image" src={layer.src} />}{layer.caption&&<span className="atlantis-layer-caption">{layer.caption}</span>}</>;
   } else {
     view = <div className={"game-text " + (layer.id === "heading" ? "game-heading" : "")} style={{ color: layer.fill, fontFamily:layer.fontFamily||undefined, fontSize: layer.fontSize || undefined }}>{layer.text || layer.name}</div>;
   }
@@ -250,6 +250,7 @@ function App() {
   const redoStack = useRef([]);
   const drag = useRef(null);
   const imagePicker = useRef(null);
+  const replacementPicker=useRef(null);
   const layoutPicker = useRef(null);
   const [layoutStatus,setLayoutStatus]=useState("");
   const audioRefs = useRef({});
@@ -298,7 +299,7 @@ function App() {
   const layer = project.layers.find(l => l.id === selection);
   const latest=useRef(null);latest.current={project,selection,tab,preview};
   useEffect(()=>{const n=createNudgeController({enabled:()=>{const c=latest.current;return c.tab==='visual'&&!c.preview&&!!c.project.layers.find(l=>l.id===c.selection&&!l.locked);},move:(key,step,first)=>{const c=latest.current;if(first){undoStack.current.push(JSON.stringify(c.project));redoStack.current=[];forceHistory(v=>v+1);}setProject(p=>({...p,layers:p.layers.map(l=>{if(l.id!==c.selection)return l;const r=getRect(l,p.canvas.device),next={...r,x:r.x+(key==='ArrowRight'?step:key==='ArrowLeft'?-step:0),y:r.y+(key==='ArrowDown'?step:key==='ArrowUp'?-step:0)};return p.canvas.device==='mobile'?{...l,mobile:next}:{...l,...next};})}));}});const down=e=>n.down(e),up=e=>n.up(e),stop=()=>n.stop();window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);return()=>{stop();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);};},[]);
-  function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='copy_'+editorId();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
+  function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='n_copy_'+editorId();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
   function layerGroup(l){if(['sky','guardian','logo'].includes(l.id))return 'Environment & identity';if(l.type==='reels'||l.id==='reelframe')return 'Reel scene';if(/win|credit|betlabel/.test(l.id))return 'Result display';return 'Controls & labels';}
 
   const canvas = project.canvas;
@@ -490,7 +491,7 @@ function App() {
         </div>
         <GroupTitle>OBJECT INSPECTOR</GroupTitle>
         {!layer ? <div className="empty-inspector">Select a layer to edit its position, size, text, opacity and colors.</div> : <div className="inspector-section">
-          <div className="selected-name">{layer.name}<span>{layer.type}</span></div><details open className="component-detail"><summary>Component detail</summary><p>Component ID: {layer.id}</p><p>Group: {layerGroup(layer)}</p><p>Source: {layer.asset||'Custom layer'}</p>{layer.src&&<img src={layer.src} alt={layer.name}/>}</details><label className="field"><span>Font</span><select aria-label="Font" value={layer.fontFamily||'system-ui'} onChange={e=>patchLayer(layer.id,{fontFamily:e.target.value})}>{fonts.map(f=><option key={f}>{f}</option>)}</select></label><Field label="Font size" type="number" min={8} max={160} value={layer.fontSize||24} onChange={v=>patchLayer(layer.id,{fontSize:Math.max(8,Math.min(160,v))})}/><button onClick={()=>duplicate()}>Duplicate asset</button>
+          <div className="selected-name">{layer.name}<span>{layer.type}</span></div><details open className="component-detail"><summary>Component detail</summary><p>Component ID: {layer.id}</p><p>Group: {layerGroup(layer)}</p><p>Source: {layer.asset||'Custom layer'}</p>{layer.src&&<img src={layer.src} alt={layer.name}/>}</details><label className="field"><span>Font</span><select aria-label="Font" value={layer.fontFamily||'system-ui'} onChange={e=>patchLayer(layer.id,{fontFamily:e.target.value})}>{fonts.map(f=><option key={f}>{f}</option>)}</select></label><Field label="Font size" type="number" min={8} max={160} value={layer.fontSize||24} onChange={v=>patchLayer(layer.id,{fontSize:Math.max(8,Math.min(160,v))})}/><button onClick={()=>duplicate()}>Duplicate asset</button>{layer.type==='image'&&<><button onClick={()=>replacementPicker.current.click()}>Replace image</button><input ref={replacementPicker} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>1000000)throw Error('Use a raster image up to 1 MB.');const src=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f);});patchLayer(layer.id,{src,replacedImage:true});}catch(err){setAssetInfo(err.message);}finally{e.target.value='';}}}/></>}
           <div className="inspector-grid">
             {["x", "y", "width", "height"].map(key => <Field key={key} label={key.toUpperCase()} type="number" value={getRect(layer, device)[key]} onChange={v => changeRect(key, Math.max(key === "width" || key === "height" ? 1 : -2000, v))}/>)}
           </div>

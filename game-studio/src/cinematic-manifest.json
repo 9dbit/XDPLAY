@@ -1,0 +1,18 @@
+{
+  "gameId": "empire-of-atlantis",
+  "version": "alpha22.1",
+  "assets": [
+    {
+      "id": "ocean-core-awakening",
+      "qualityStatus": "approved"
+    },
+    {
+      "id": "ocean-fragment-burst",
+      "qualityStatus": "approved"
+    },
+    {
+      "id": "guardian-calm-idle",
+      "qualityStatus": "approved"
+    }
+  ]
+}

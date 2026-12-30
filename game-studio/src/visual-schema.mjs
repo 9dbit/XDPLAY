@@ -1,3 +1,4 @@
+import {validatePresentation} from './presentation-schema.mjs';
 export const fonts=['system-ui','Arial','Helvetica','Georgia','Times New Roman','Verdana','Trebuchet MS','Courier New','monospace'];
 export const visualProperties={color:'color',backgroundColor:'color',borderColor:'color',fontSize:[8,160,'px'],fontFamily:fonts,fontWeight:[100,900,''],borderRadius:[0,500,'px'],opacity:[0,1,''],translateX:[-4000,4000,'px'],translateY:[-4000,4000,'px'],rotate:[-360,360,'deg'],scale:[0.1,5,''],width:[1,4000,'px'],height:[1,4000,'px'],visibility:['visible','hidden'],backgroundImage:'image'};
 const plain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
@@ -20,8 +21,8 @@ export function checkProperties(v,{motion=false}={}){
 }
 export function validateDesign(registry,game,d){
  const r=registry[game];if(!r)fail('VISUAL_GAME_NOT_REGISTERED');
- const v2=d?.schema_version===2;
- if(!keys(d,v2?['schema_version','game','adapter','elements','nodes','animations']:['schema_version','game','adapter','elements'])||d.game!==game||d.adapter!==(v2?'visual-v2':'visual-v1')||![1,2].includes(d.schema_version)||!plain(d.elements)||Object.keys(d.elements).length>200)fail('INVALID_VISUAL_PACKAGE');
+ const v3=d?.schema_version===3,v2=v3||d?.schema_version===2;
+ if(!keys(d,v3?['schema_version','game','adapter','elements','nodes','animations','images','presentation']:v2?['schema_version','game','adapter','elements','nodes','animations']:['schema_version','game','adapter','elements'])||d.game!==game||d.adapter!==(v3?'visual-v3':v2?'visual-v2':'visual-v1')||![1,2,3].includes(d.schema_version)||!plain(d.elements)||Object.keys(d.elements).length>200)fail('INVALID_VISUAL_PACKAGE');
  for(const [key,layouts]of Object.entries(d.elements)){
   if(!Object.hasOwn(r.elements,key)||!keys(layouts,['all','mobile','desktop']))fail('INVALID_VISUAL_ELEMENT');
   for(const p of Object.values(layouts)){
@@ -52,6 +53,11 @@ export function validateDesign(registry,game,d){
    if(!Number.isInteger(a.duration)||a.duration<100||a.duration>30000||!Number.isInteger(a.delay)||a.delay<0||a.delay>30000||!Number.isInteger(a.iterations)||a.iterations<1||a.iterations>100||!['linear','ease','ease-in','ease-out','ease-in-out'].includes(a.easing)||!['normal','alternate'].includes(a.direction))fail('INVALID_VISUAL_ANIMATION');
   }
  }
+ if(v3){
+  const validImage=v=>imageData(v)||(typeof v==='string'&&Object.hasOwn(r.assets||{},v));
+  if(d.images!==undefined){if(!plain(d.images)||Object.keys(d.images).length>100)fail('INVALID_VISUAL_IMAGES');for(const [id,value]of Object.entries(d.images))if(!Object.hasOwn(r.assets||{},id)||!validImage(value))fail('INVALID_VISUAL_IMAGE');}
+  if(d.presentation!==undefined)validatePresentation(game,d.presentation,registry,validImage);
+ }
  if(new TextEncoder().encode(JSON.stringify(d)).length>2*1024*1024)fail('VISUAL_PACKAGE_TOO_LARGE');
  return JSON.parse(JSON.stringify(d));
 }
@@ -71,5 +77,8 @@ export function compileDesign(registry,game,input){
  for(const [key,layouts]of Object.entries(d.elements))block(r.elements[key],layouts,key);
  const nodes=(d.nodes||[]).map(n=>{const selector='[data-xdvisual-node="'+n.id+'"]';css+=selector+'{position:absolute;pointer-events:none;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;object-fit:contain}';block(selector,n.layouts,'node:'+n.id);return{id:n.id,type:n.type,parent:r.containers[n.parent],text:n.text,src:n.type==='image'?(r.assets[n.image]?.url||n.image):undefined};});
  (d.animations||[]).forEach((a,i)=>{const selector=a.target.startsWith('node:')?'[data-xdvisual-node="'+a.target.slice(5)+'"]':r.elements[a.target],name='xdvisual_'+game.replaceAll('-','_')+'_'+i;css+='@keyframes '+name+'{from{'+propertyCSS(a.from,false)+'}to{'+propertyCSS(a.to,false)+'}}'+selector+'{animation:'+name+' '+a.duration+'ms '+a.easing+' '+a.delay+'ms '+a.iterations+' '+a.direction+' both !important}@media(prefers-reduced-motion:reduce){'+selector+'{animation:none !important}}';});
- return {css,nodes};
+ const result={css,nodes};
+ if(d.images&&Object.keys(d.images).length)result.images=Object.entries(d.images).map(([key,value])=>({match:r.assets[key].url,src:r.assets[value]?.url||value}));
+ if(d.presentation&&Object.keys(d.presentation).length){result.presentation=validatePresentation(game,d.presentation,registry,v=>imageData(v)||Object.hasOwn(r.assets||{},v));for(const l of Object.values(result.presentation.layers||{}))if(l.image)l.image=r.assets[l.image]?.url||l.image;}
+ return result;
 }

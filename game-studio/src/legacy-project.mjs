@@ -12,20 +12,47 @@ export function validateExisting(p){
  return copy(p);
 }
 // Private editor state is deliberately separate from the compiled runtime document.
-export function existingWorkspace(p){p=validateExisting(p);return{canvas:{...p.canvas,editor_format:LEGACY_FORMAT,editor_project:p},audio:p.audio,economy:p.economy,brand:p.brand};}
+export function existingWorkspace(p,baseDocument){p=validateExisting(p);return{canvas:{...p.canvas,editor_format:LEGACY_FORMAT,editor_project:p,...(baseDocument?{editor_base_document:copy(baseDocument)}:{})},audio:p.audio,economy:p.economy,brand:p.brand};}
 export function restoreExisting(w){if(w?.canvas?.editor_format!==LEGACY_FORMAT)throw Error('This checkpoint belongs to the native adapter. Open it in Native Layout.');return validateExisting(w.canvas.editor_project);}
 export function compileExisting(p,baseline,baseDocument){
- validateExisting(p);const document=copy(baseDocument||{schema_version:2,game:p.gameId,adapter:'visual-v2',elements:{},nodes:[],animations:[]});document.schema_version=2;document.adapter='visual-v2';document.nodes??=[];document.animations??=[];const issues=[];
- for(const b of baseline.layers){const l=p.layers.find(x=>x.id===b.id);if(!l){issues.push(b.name+': missing native binding');continue;}const r=l.mobile||l,br=b.mobile||b;const changed=['x','y','width','height'].some(k=>r[k]!==br[k])||['opacity','rotate','visible','fill','fontSize','fontFamily','text','src'].some(k=>l[k]!==b[k]);if(!changed)continue;
- const target=mapping[l.id];if(!target||!registry[p.gameId].elements[target]){issues.push(l.name+': runtime adapter mapping required');continue;}
- if(l.src!==b.src||l.text!==b.text){issues.push(l.name+': native content replacement requires adapter mapping');continue;}
- const props={...(document.elements[target]?.mobile||{})};for(const [k,v] of Object.entries({translateX:r.x-br.x,translateY:r.y-br.y,width:r.width,height:r.height,opacity:l.opacity/100,rotate:l.rotate||0,visibility:l.visible?'visible':'hidden'})){const same=k==='width'?r.width===br.width:k==='height'?r.height===br.height:k==='opacity'?l.opacity===b.opacity:k==='rotate'?(l.rotate||0)===(b.rotate||0):k==='visibility'?l.visible===b.visible:v===0;if(!same)props[k]=v;}
- if(l.fontSize!==b.fontSize)props.fontSize=l.fontSize;if(l.fontFamily!==b.fontFamily)props.fontFamily=l.fontFamily;if(l.fill!==b.fill)props.color=l.fill;
- document.elements[target]={...document.elements[target],mobile:props};
+ validateExisting(p);
+ const document=copy(baseDocument||{elements:{},nodes:[],animations:[]});
+ Object.assign(document,{schema_version:3,game:p.gameId,adapter:'visual-v3'});
+ document.nodes??=[];document.animations??=[];document.elements??={};
+ const issues=[],layers={},native=registry[p.gameId].legacy_layers,own=[];
+ const imageKey=src=>src?.startsWith('data:')?src:Object.keys(registry[p.gameId].assets).find(k=>{
+  const url=registry[p.gameId].assets[k].url.split('?')[0];
+  return url.endsWith('/'+src?.split('/').at(-1))||url.endsWith('/atlantis-'+src?.split('/').at(-1));
+ });
+ for(const b of baseline.layers){
+  const l=p.layers.find(x=>x.id===b.id);if(!l){layers[b.id]={visible:false};continue;}
+  const r=l.mobile||l,br=b.mobile||b,delta={};
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const circle=!!l.engineCircle,scaleX=1080/393,scaleY=1920/852;
+  if(r.x!==br.x)delta.x=r.x*scaleX;
+  if(r.y!==br.y||circle&&r.width!==br.width){delta.y=circle?(r.y+r.height/2)*scaleY-(l.engineH||b.engineH||r.height*scaleY)*(r.width*scaleX)/(l.engineW||b.engineW||r.width*scaleX)/2:r.y*scaleY;}
+  if(r.width!==br.width)delta.w=r.width*scaleX;
+  if(r.height!==br.height)delta.h=circle?(l.engineH||b.engineH||r.height*scaleY)*(r.width*scaleX)/(l.engineW||b.engineW||r.width*scaleX):r.height*scaleY;
+  for(const k of ['opacity','rotate','visible','z'])if(!same(l[k],b[k])&&l[k]!==undefined)delta[k]=l[k];
+  if(l.fontSize!==b.fontSize)delta.font=l.fontSize*scaleX;
+  if(l.fontFamily!==b.fontFamily)delta.fontFamily=l.fontFamily;
+  if(l.fill!==b.fill)delta.color=l.fill;
+  if(l.text!==b.text){if(native[l.id]?.text)delta.text=l.text;else issues.push(l.name+': live value text is supplied by the game; edit typography instead.');}
+  if(l.src!==b.src){const image=imageKey(l.src);if(image)delta.image=image;else issues.push(l.name+': choose a registered image or upload PNG, JPEG or WebP.');}
+  if(Object.keys(delta).length)layers[l.id]=delta;
  }
- for(const l of p.layers.filter(l=>!baseline.layers.some(b=>b.id===l.id))){const r=l.mobile||l;let image=l.src;if(l.type==='image'&&!image?.startsWith('data:'))image=Object.keys(registry[p.gameId].assets).find(k=>registry[p.gameId].assets[k].url.split('?')[0].split('/').at(-1)===l.src?.split('/').at(-1));if(l.type==='image'&&!image){issues.push(l.name+': image not registered for publication');continue;}const n={id:l.id,name:l.name,type:l.type==='image'?'image':l.type==='text'?'text':'shape',parent:'root',layouts:{all:{x:r.x,y:r.y,width:r.width,height:r.height,opacity:l.opacity/100,visibility:l.visible?'visible':'hidden',...(l.type==='text'?{fontSize:l.fontSize||24,fontFamily:l.fontFamily||'system-ui',color:l.fill||'#ffffff'}:{})}},...(l.type==='image'?{image}:l.type==='text'?{text:l.text||''}:{})};document.nodes=document.nodes.filter(x=>x.id!==n.id).concat(n);}
- if(JSON.stringify(p.animation)!==JSON.stringify(baseline.animation))issues.push('Cinematic timeline: runtime event adapter required; complete timeline is preserved in this checkpoint.');
- if(JSON.stringify(p.spinMotion)!==JSON.stringify(baseline.spinMotion))issues.push('Reel motion: runtime adapter required; settings are preserved in this checkpoint.');
+ for(const l of p.layers.filter(l=>!baseline.layers.some(b=>b.id===l.id))){
+  const r=l.mobile||l,id=l.id.startsWith('n_')?l.id:'n_'+l.id.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,60).padEnd(6,'_');own.push(id);
+  const image=l.type==='image'?imageKey(l.src):null;if(l.type==='image'&&!image){issues.push(l.name+': choose a registered image or upload a raster image.');continue;}
+  const type=l.type==='image'?'image':l.type==='text'||l.type==='button'?'text':'shape';
+  const n={id,name:l.name,type,parent:'root',layouts:{all:{x:r.x,y:r.y,width:r.width,height:r.height,opacity:l.opacity/100,visibility:l.visible?'visible':'hidden',rotate:l.rotate||0,...(type==='text'?{fontSize:Math.max(8,l.fontSize||24),fontFamily:l.fontFamily||'system-ui',color:l.fill||'#ffffff'}:{})}},...(type==='image'?{image}:type==='text'?{text:l.text||l.caption||''}:{})};
+  document.nodes=document.nodes.filter(x=>x.id!==id).concat(n);
+ }
+ const presentation={...(document.presentation||{})};
+ if(Object.keys(layers).length)presentation.layers={...presentation.layers,...layers};
+ if(JSON.stringify(p.animation)!==JSON.stringify(baseline.animation))presentation.cinematic=copy(p.animation);
+ if(JSON.stringify(p.spinMotion)!==JSON.stringify(baseline.spinMotion))presentation.spinMotion=copy(p.spinMotion);
+ if(Object.keys(presentation).length)document.presentation=presentation;
  validateDesign(registry,p.gameId,document);return{document,issues};
 }
 export async function localExistingCheckpoint(project){const p=validateExisting(project),db=await existingDB();return new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readwrite'),row={id:'local_'+editorId(),created_at:Date.now(),project:p};tx.objectStore('checkpoints').put(row);tx.oncomplete=()=>{db.close();resolve(row);};tx.onerror=()=>{db.close();reject(tx.error);};});}

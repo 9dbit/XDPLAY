@@ -133,7 +133,8 @@
     "height": 852,
     "supported_adapters": [
       "visual-v1",
-      "visual-v2"
+      "visual-v2",
+      "visual-v3"
     ]
   },
   "mahjong-wild": {
@@ -285,7 +286,8 @@
     "height": 852,
     "supported_adapters": [
       "visual-v1",
-      "visual-v2"
+      "visual-v2",
+      "visual-v3"
     ]
   },
   "skygate-5000": {
@@ -489,7 +491,8 @@
     "height": 852,
     "supported_adapters": [
       "visual-v1",
-      "visual-v2"
+      "visual-v2",
+      "visual-v3"
     ]
   },
   "empire-of-atlantis": {
@@ -727,6 +730,34 @@
       "asset_3ec3145b10cc12fa": {
         "url": "https://atlantis.xd-play.com/play/assets/ui/sound.webp",
         "name": "sound.webp"
+      },
+      "legacy_guardian": {
+        "url": "https://atlantis.xd-play.com/play/assets/custom/atlantis-guardian.webp",
+        "name": "Atlantean king - exact third reference"
+      },
+      "legacy_reelframe": {
+        "url": "https://atlantis.xd-play.com/play/assets/custom/atlantis-reel-frame.webp",
+        "name": "Atlantean twin sea dragon frame - original approved artwork"
+      },
+      "legacy_winbanner": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/win_banner.webp",
+        "name": "Win panel"
+      },
+      "legacy_antebtn": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/blue_button.webp",
+        "name": "Bonus Booster"
+      },
+      "legacy_controlboard": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/gold_banner.webp",
+        "name": "Credit and bet gold enamel panel"
+      },
+      "legacy_autobtn": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/auto_pill.webp",
+        "name": "Auto \u00b7 live toggle"
+      },
+      "legacy_turbobtn": {
+        "url": "https://atlantis.xd-play.com/play/assets/ui/speed_pill.webp",
+        "name": "Turbo \u00b7 live toggle"
       }
     },
     "containers": {
@@ -737,8 +768,121 @@
     "height": 852,
     "supported_adapters": [
       "visual-v1",
-      "visual-v2"
-    ]
+      "visual-v2",
+      "visual-v3"
+    ],
+    "legacy_layers": {
+      "sky": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "guardian": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "logo": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "reelframe": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "reels": {
+        "kind": "grid",
+        "text": false,
+        "image": false
+      },
+      "winbanner": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "winamount": {
+        "kind": "text",
+        "text": false,
+        "image": false
+      },
+      "antebtn": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "controlboard": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "credits": {
+        "kind": "text",
+        "text": false,
+        "image": false
+      },
+      "betlabel": {
+        "kind": "text",
+        "text": false,
+        "image": false
+      },
+      "minusbtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "plusbtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "spinbutton": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      },
+      "autobtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "turbobtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "autolabel": {
+        "kind": "text",
+        "text": false,
+        "image": false
+      },
+      "turbolabel": {
+        "kind": "text",
+        "text": false,
+        "image": false
+      },
+      "menubtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "soundbtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "infobtn": {
+        "kind": "circle",
+        "text": true,
+        "image": true
+      },
+      "buybtn": {
+        "kind": "image",
+        "text": false,
+        "image": true
+      }
+    }
   },
   "legend-ball-x1000": {
     "name": "LEGEND BALL X1000",
@@ -981,7 +1125,8 @@
     "height": 852,
     "supported_adapters": [
       "visual-v1",
-      "visual-v2"
+      "visual-v2",
+      "visual-v3"
     ]
   }
 }
