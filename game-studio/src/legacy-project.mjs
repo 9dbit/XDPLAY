@@ -1,6 +1,7 @@
 import {validateDesign} from './visual-schema.mjs';
 import registry from './visual-registry.json' with {type:'json'};
 export const LEGACY_FORMAT='xdplay.studio.existing.v1';
+export const editorId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 const copy=v=>JSON.parse(JSON.stringify(v));
 export const mapping={spinbutton:'id-spin',autobtn:'id-auto',turbobtn:'id-turbo',buybtn:'id-buyFeature',antebtn:'id-anteFeature',winamount:'id-win',reels:'id-reels',winbanner:'class-win-banner',minus:'id-minus',plus:'id-plus',menubtn:'id-menu',soundbtn:'id-sound',infobtn:'id-help'};
 export function validateExisting(p){
@@ -27,6 +28,6 @@ export function compileExisting(p,baseline,baseDocument){
  if(JSON.stringify(p.spinMotion)!==JSON.stringify(baseline.spinMotion))issues.push('Reel motion: runtime adapter required; settings are preserved in this checkpoint.');
  validateDesign(registry,p.gameId,document);return{document,issues};
 }
-export async function localExistingCheckpoint(project){const p=validateExisting(project),db=await existingDB();return new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readwrite'),row={id:'local_'+crypto.randomUUID(),created_at:Date.now(),project:p};tx.objectStore('checkpoints').put(row);tx.oncomplete=()=>{db.close();resolve(row);};tx.onerror=()=>{db.close();reject(tx.error);};});}
+export async function localExistingCheckpoint(project){const p=validateExisting(project),db=await existingDB();return new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readwrite'),row={id:'local_'+editorId(),created_at:Date.now(),project:p};tx.objectStore('checkpoints').put(row);tx.oncomplete=()=>{db.close();resolve(row);};tx.onerror=()=>{db.close();reject(tx.error);};});}
 export async function localExistingHistory(){const db=await existingDB();return new Promise((resolve,reject)=>{const tx=db.transaction('checkpoints','readonly'),r=tx.objectStore('checkpoints').getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.created_at-a.created_at));tx.oncomplete=()=>db.close();tx.onerror=()=>reject(tx.error);});}
 function existingDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open('xdplay-existing-studio-checkpoints',1);r.onupgradeneeded=()=>r.result.createObjectStore('checkpoints',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}

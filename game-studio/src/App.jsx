@@ -1,4 +1,4 @@
-import {validateExisting} from './legacy-project.mjs';
+import {validateExisting,editorId} from './legacy-project.mjs';
 import {Track} from './StudioWorkspaces.jsx';
 import ExistingProjectToolbar from './ExistingProjectToolbar.jsx';
 import {createNudgeController} from './asset-nudge.mjs';
@@ -298,7 +298,7 @@ function App() {
   const layer = project.layers.find(l => l.id === selection);
   const latest=useRef(null);latest.current={project,selection,tab,preview};
   useEffect(()=>{const n=createNudgeController({enabled:()=>{const c=latest.current;return c.tab==='visual'&&!c.preview&&!!c.project.layers.find(l=>l.id===c.selection&&!l.locked);},move:(key,step,first)=>{const c=latest.current;if(first){undoStack.current.push(JSON.stringify(c.project));redoStack.current=[];forceHistory(v=>v+1);}setProject(p=>({...p,layers:p.layers.map(l=>{if(l.id!==c.selection)return l;const r=getRect(l,p.canvas.device),next={...r,x:r.x+(key==='ArrowRight'?step:key==='ArrowLeft'?-step:0),y:r.y+(key==='ArrowDown'?step:key==='ArrowUp'?-step:0)};return p.canvas.device==='mobile'?{...l,mobile:next}:{...l,...next};})}));}});const down=e=>n.down(e),up=e=>n.up(e),stop=()=>n.stop();window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);return()=>{stop();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);};},[]);
-  function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='copy_'+crypto.randomUUID();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
+  function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='copy_'+editorId();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
   function layerGroup(l){if(['sky','guardian','logo'].includes(l.id))return 'Environment & identity';if(l.type==='reels'||l.id==='reelframe')return 'Reel scene';if(/win|credit|betlabel/.test(l.id))return 'Result display';return 'Controls & labels';}
 
   const canvas = project.canvas;
