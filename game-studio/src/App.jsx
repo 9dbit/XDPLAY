@@ -1,3 +1,8 @@
+import ExistingProjectToolbar from './ExistingProjectToolbar.jsx';
+import {createNudgeController} from './asset-nudge.mjs';
+import {fonts} from './visual-schema.mjs';
+import {StudioGrid} from './StudioShell.jsx';
+import './restored-studio.css';
 import './presets/cinematic.css';
 import './presets/reel-motion.css';
 import './presets/atlantis-refinement.css';
@@ -20,7 +25,7 @@ import {
 import { DEFAULT_BRAND, previewBrand, generateBrandZip, buildMetaTags, validateBrand } from "./brandAssets.js";
 
 import { ATLANTIS_GAME, ATLANTIS_VIEWPORT, createAtlantisDraft, exportAtlantisProject, importAtlantisProject, symbolAssets, atlantisAudioUrl, ATLANTIS_RUNTIME, normalizeAtlantisSpinMotion } from "./presets/atlantis.js";
-const isAtlantis = new URLSearchParams(window.location.search).get("game") === ATLANTIS_GAME;
+const isAtlantis = new URLSearchParams(window.location.search).get("game") !== "cyber-punk";
 const ATLANTIS_CELEBRATION_PREVIEWS=Object.freeze({multiplier:{title:"MULTIPLIER",amount:"×100",description:"Pengali hasil simulasi"},big:{title:"BIG WIN",amount:"1,500,000.00",description:"Total hasil ronde · kredit virtual"},mega:{title:"MEGA WIN",amount:"3,500,000.00",description:"Total hasil ronde · kredit virtual"},super:{title:"SUPER WIN",amount:"10,000,000.00",description:"Total hasil ronde · kredit virtual"},jackpot:{title:"MEGA JACKPOT",amount:"120,000.00",description:"Total jackpot · kredit virtual"},bonus:{title:"FREE SPINS",amount:"15 SPINS",description:"Bonus demo · kredit virtual"}});
 const STORAGE_KEY = isAtlantis ? "xdplay-atlantis-studio-alpha03b" : "softtech-universal-game-studio-v1";
 const INITIAL = {
@@ -131,9 +136,9 @@ function GameLayer({ layer, selected, preview, device, spinIteration, spinMotion
   } else if (layer.type === "image") {
     view = <>{isAtlantis&&layer.id==="guardian"?<AtlantisMotionGuardian layer={layer}/>:isAtlantis&&layer.id==="sky"?<AtlantisOceanPreview layer={layer}/>:<img alt={layer.name} draggable={false} className="stage-image" src={layer.src} />}{layer.caption&&<span className="atlantis-layer-caption">{layer.caption}</span>}</>;
   } else {
-    view = <div className={"game-text " + (layer.id === "heading" ? "game-heading" : "")} style={{ color: layer.fill, fontSize: layer.fontSize || undefined }}>{layer.text || layer.name}</div>;
+    view = <div className={"game-text " + (layer.id === "heading" ? "game-heading" : "")} style={{ color: layer.fill, fontFamily:layer.fontFamily||undefined, fontSize: layer.fontSize || undefined }}>{layer.text || layer.name}</div>;
   }
-  return <div data-layer-id={layer.id} className={"scene-layer " + (selected && !preview ? "selected" : "")} style={style} onPointerDown={e => { onSelect(layer.id); if (!preview && !layer.locked) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); onPointerDown(e, layer); } }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{view}{selected&&!preview&&<span className="selection-handles" aria-hidden="true"><i/><i/><i/><i/></span>}</div>;
+  return <div data-layer-id={layer.id} className={"scene-layer " + (selected && !preview ? "selected" : "")} style={style} onPointerDown={e => { onSelect(layer.id); if (!preview && !layer.locked) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); onPointerDown(e, layer); } }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>{view}{selected&&!preview&&<span className="selection-handles">{["nw","ne","sw","se"].map(c=><i key={c} data-corner={c} title={"Resize "+c}/>)}</span>}</div>;
 }
 function assetBytes(bytes){return bytes>=1048576?(bytes/1048576).toFixed(1)+" MB":Math.max(1,Math.round(bytes/1024))+" KB";}
 const assetCategoryNames={branding:"Branding & identity",celebration:"Celebrations",cinematic:"Cinematic video",controls:"UI & controls",fx:"Underwater FX",audio:"Audio",splash:"Splash artwork",symbols:"Reel symbols"};
@@ -219,6 +224,9 @@ function BrandPage({ brand, updateBrand, isAtlantis = false }) {
 }
 function App() {
   const [motionPlaying,setMotionPlaying]=useState(true);
+  const baseline=useMemo(defaultDraft,[]);
+  const [filter,setFilter]=useState(""),[context,setContext]=useState(null);
+  const copied=useRef(null);
   const [motionFrame,setMotionFrame]=useState(0);
   const [project, setProject] = useState(safeLoad);
   const [tab, setTab] = useState("visual");
@@ -231,7 +239,7 @@ function App() {
   const [noticePreview,setNoticePreview]=useState("none");
   useEffect(()=>{const receive=e=>{if(e.origin===location.origin&&e.source===document.getElementById("atlSplashPreview")?.contentWindow&&e.data?.type==="xdplay-splash-close"){setSplashPreview(false);setPreview(true);}};window.addEventListener("message",receive);return()=>window.removeEventListener("message",receive);},[]);
   const [assetInfo, setAssetInfo] = useState("");
-  const [audioFiles, setAudioFiles] = useState(()=>isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{});
+  const [audioFiles, setAudioFiles] = useState(()=>({...isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{},...Object.fromEntries((safeLoad().audio||[]).filter(t=>t.src).map(t=>[t.id,t.src]))}));
   const [timelineOpen, setTimelineOpen] = useState(true);
   const [fitToView, setFitToView] = useState(true);
   const [historyState, forceHistory] = useState(0);
@@ -285,6 +293,11 @@ function App() {
   const patchLayer = (id, changes) => commit(prev => ({ ...prev, layers: prev.layers.map(l => l.id === id ? { ...l, ...changes } : l) }));
   const patchAudio = (id, changes) => commit(prev => ({ ...prev, audio: prev.audio.map(t => t.id === id ? { ...t, ...changes } : t) }));
   const layer = project.layers.find(l => l.id === selection);
+  const latest=useRef(null);latest.current={project,selection,tab,preview};
+  useEffect(()=>{const n=createNudgeController({enabled:()=>{const c=latest.current;return c.tab==='visual'&&!c.preview&&!!c.project.layers.find(l=>l.id===c.selection&&!l.locked);},move:(key,step,first)=>{const c=latest.current;if(first){undoStack.current.push(JSON.stringify(c.project));redoStack.current=[];forceHistory(v=>v+1);}setProject(p=>({...p,layers:p.layers.map(l=>{if(l.id!==c.selection)return l;const r=getRect(l,p.canvas.device),next={...r,x:r.x+(key==='ArrowRight'?step:key==='ArrowLeft'?-step:0),y:r.y+(key==='ArrowDown'?step:key==='ArrowUp'?-step:0)};return p.canvas.device==='mobile'?{...l,mobile:next}:{...l,...next};})}));}});const down=e=>n.down(e),up=e=>n.up(e),stop=()=>n.stop();window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);return()=>{stop();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);};},[]);
+  function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='copy_'+crypto.randomUUID();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
+  function layerGroup(l){if(['sky','guardian','logo'].includes(l.id))return 'Environment & identity';if(l.type==='reels'||l.id==='reelframe')return 'Reel scene';if(/win|credit|betlabel/.test(l.id))return 'Result display';return 'Controls & labels';}
+
   const canvas = project.canvas;
   const device = canvas.device;
   const gridColor = rgba(canvas.background === "#ffffff" || canvas.background === "#f5f5f5" ? "#394151" : "#e2e8f0", canvas.gridOpacity / 100);
@@ -334,14 +347,14 @@ function App() {
     patch("canvas", { zoom: Math.max(25, Math.min(160, nextZoom)) });
   };
   const addLayer = (type) => {
-    if(isAtlantis){setAssetInfo("Atlantis v1 maps existing engine layers only.");return;}
+    
     const id = "layer-" + Math.random().toString(36).slice(2, 10);
     const fresh = { id, type, name: type === "button" ? "New Button" : type === "image" ? "New Image" : "New Text", x: 315, y: 220, width: type === "text" ? 240 : 180, height: 60,
       mobile: { x: 70, y: 320, width: 220, height: 60 }, opacity: 100, fill: type === "button" ? "#0d99ff" : "#ffffff", text: type === "button" ? "BUTTON" : "Edit text", visible: true, locked: false };
     commit(prev => ({ ...prev, layers: [...prev.layers, fresh] })); setSelection(id);
   };
   const importImage = (file) => {
-    if(isAtlantis){setAssetInfo("Use Atlantis engine Studio to replace artwork; this adapter exports layout only.");return;}
+    
     if (!file) return;
     if (!file.type.startsWith("image/") || file.size > 1024 * 1024) {
       setAssetInfo("Only images up to 1 MB can be added to this browser-local draft."); return;
@@ -357,7 +370,7 @@ function App() {
   const onDragStart = (e, item) => {
     const rect = getRect(item, device);
     undoStack.current.push(JSON.stringify(project)); redoStack.current = []; forceHistory(n => n + 1);
-    drag.current = { id: item.id, x: e.clientX, y: e.clientY, start: rect, device };
+    drag.current = { id: item.id, x: e.clientX, y: e.clientY, start: rect, device, corner:e.target.dataset.corner };
   };
   const onDragMove = e => {
     if (!drag.current || preview) return;
@@ -365,10 +378,11 @@ function App() {
     const dx = (e.clientX - d.x) / (canvas.zoom / 100);
     const dy = (e.clientY - d.y) / (canvas.zoom / 100);
     const snap = v => canvas.snap ? Math.round(v / 8) * 8 : Math.round(v);
-    const changes = { x: snap(d.start.x + dx), y: snap(d.start.y + dy), width: d.start.width, height: d.start.height };
+    let changes = { x: snap(d.start.x + dx), y: snap(d.start.y + dy), width: d.start.width, height: d.start.height };
+    if(d.corner){const east=d.corner.includes('e'),south=d.corner.includes('s');const width=Math.max(4,d.start.width+(east?dx:-dx)),height=Math.max(4,d.start.height+(south?dy:-dy));changes={x:east?d.start.x:d.start.x+d.start.width-width,y:south?d.start.y:d.start.y+d.start.height-height,width,height};}
     setProject(prev => ({ ...prev, layers: prev.layers.map(l => {
       if (l.id !== d.id) return l;
-      return d.device === "mobile" ? { ...l, mobile: changes } : { ...l, x: changes.x, y: changes.y };
+      return d.device === "mobile" ? { ...l, mobile: changes } : { ...l, ...changes };
     }) }));
   };
   const onDragEnd = () => { drag.current = null; };
@@ -378,7 +392,8 @@ function App() {
     else {const r={...getRect(layer,"mobile"),[key]:value};if(layer.engineCircle&&(key==="width"||key==="height"))r.width=r.height=value;patchLayer(layer.id,{mobile:r});}
   };
   const removeLayer = () => {
-    if (!layer || layer.locked || isAtlantis) return;
+    if (!layer || layer.locked) return;
+    if(baseline.layers.some(l=>l.id===layer.id)){patchLayer(layer.id,{visible:false});return;}
     commit(prev => ({ ...prev, layers: prev.layers.filter(l => l.id !== layer.id) }));
     setSelection("spin");
   };
@@ -387,8 +402,8 @@ function App() {
   const triggerAudio = (id, file) => {
     if (!file || !file.type.startsWith("audio/")) return;
     if (audioFiles[id]?.startsWith("blob:")) URL.revokeObjectURL(audioFiles[id]);
-    const url = URL.createObjectURL(file);
-    setAudioFiles(prev => ({ ...prev, [id]: url }));
+    if(file.size>4*1024*1024){setAssetInfo('Audio must be under 4 MB for a portable checkpoint.');return;}
+    const reader=new FileReader();reader.onload=()=>{patchAudio(id,{src:reader.result});setAudioFiles(prev=>({...prev,[id]:reader.result}));};reader.readAsDataURL(file);
   };
   useEffect(() => {
     project.audio.forEach(t => {
@@ -396,35 +411,34 @@ function App() {
       if (el) { el.volume = t.muted ? 0 : t.volume / 100; }
     });
   }, [project.audio, audioFiles]);
+  const restoreProject=p=>{commit(p);setAudioFiles({...isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{},...Object.fromEntries(p.audio.filter(t=>t.src).map(t=>[t.id,t.src]))});setSelection(p.layers[0]?.id);};
   const names = { animation: "Animation Studio", visual: "Visual Editor", audio: "Audio Studio", economy: "Economy Lab", brand: "Brand & Share" };
   return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
+    {context&&<div role="menu" className="existing-context" style={{left:context.x,top:context.y}}><button role="menuitem" onClick={()=>{copied.current=structuredClone(project.layers.find(l=>l.id===context.id));setContext(null);}}>Copy</button><button role="menuitem" onClick={()=>duplicate(project.layers.find(l=>l.id===context.id))}>Duplicate</button><button role="menuitem" disabled={!copied.current} onClick={()=>duplicate(copied.current)}>Paste</button><button role="menuitem" onClick={()=>{removeLayer();setContext(null);}}>Remove</button><button onClick={()=>setContext(null)}>Close</button></div>}
     <header className="app-top">
       <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
       <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.delete("game");location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option></select></div>
-      <div className="top-right"><a className="export-project-button" href="?workspace=publish-visual">Publish Visual · 5 games</a><span className="draft-pill"><Check size={13} />Local draft</span>
+      <div className="top-right"><a className="export-project-button" href="?workspace=native-layout&game=empire-of-atlantis">Native Layout · 5 games</a><span className="draft-pill"><Check size={13} />Local draft</span>
         <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
         <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
         <button className="export-project-button" title="Export project JSON" onClick={exportProject}><Save size={14}/> Export JSON</button>
         <button className={"preview-toggle " + (preview ? "playing" : "")} onClick={() => {setTab("visual");setPreview(v => !v);}}>{preview ? <Square size={14}/> : <Play size={14}/>} {preview ? "Edit" : "Preview"}</button>
       </div>
     </header>
+    {isAtlantis&&<ExistingProjectToolbar project={project} baseline={baseline} onRestore={restoreProject}/>}
     <nav className="workspace-tabs" aria-label="Studio sections">
       {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ["economy", ChartNoAxesCombined], ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
-      {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">V1 SANDBOX · NO LIVE GAME</div>
+      {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">EXISTING STUDIO · DRAFT UNTIL PUBLISHED</div>
     </nav>
     {tab==="visual"&&isAtlantis&&<div className="scene-tools"><span>SCENE PREVIEW</span>{isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}</div>}
     {tab === "animation" && isAtlantis && <iframe id="atlantisAnimationFrame" title="Universal Animation Studio" src="/atlantis-animation/animation-studio.html" />}
-    {tab === "visual" && <div className="editor-grid">
+    {tab === "visual" && <StudioGrid>
       <aside className={"editor-panel left-panel"+(sidebar==="assets"?" has-asset-browser":"")}>
         <div className="panel-tabs"><button className={sidebar === "layers" ? "current" : ""} onClick={() => setSidebar("layers")}><Layers3 size={15}/> Layers</button><button className={sidebar === "assets" ? "current" : ""} onClick={() => setSidebar("assets")}><ImageIcon size={15}/> Assets</button></div>
         {sidebar === "layers" ? <>
           <GroupTitle>SCENE GRAPH <button className="mini-button" onClick={() => addLayer("text")}><Plus size={13}/> Add</button></GroupTitle>
-          <div className="layer-list">{[...project.layers].reverse().map(l => <div key={l.id} className={"layer-row " + (selection === l.id ? "chosen" : "")} onClick={() => setSelection(l.id)}>
-            {l.type === "image" ? <ImageIcon size={15}/> : l.type === "text" ? <FileCode2 size={15}/> : <Layers3 size={15}/>}
-            <span>{l.name}</span>
-            <button title={l.visible ? "Hide" : "Show"} onClick={e => { e.stopPropagation(); patchLayer(l.id, { visible: !l.visible }); }}>{l.visible ? <Eye size={14}/> : <EyeOff size={14}/>}</button>
-            <button title={l.locked ? "Unlock" : "Lock"} onClick={e => { e.stopPropagation(); patchLayer(l.id, { locked: !l.locked }); }}>{l.locked ? <Lock size={13}/> : <Unlock size={13}/>}</button>
-          </div>)}</div>
+          <input className="layer-search" aria-label="Find a component" placeholder="Find a component…" value={filter} onChange={e=>setFilter(e.target.value)}/>
+          <div className="layer-list">{['Controls & labels','Result display','Reel scene','Environment & identity'].map(group=><details key={group} open><summary>{group}</summary>{[...project.layers].reverse().filter(l=>layerGroup(l)===group&&l.name.toLowerCase().includes(filter.toLowerCase())).map(l=><div key={l.id} className={'layer-row '+(selection===l.id?'chosen':'')} onClick={()=>setSelection(l.id)} onContextMenu={e=>{e.preventDefault();setSelection(l.id);setContext({x:e.clientX,y:e.clientY,id:l.id});}}><ImageIcon size={15}/><span>{l.name}</span><button title={l.visible?'Hide':'Show'} onClick={e=>{e.stopPropagation();patchLayer(l.id,{visible:!l.visible});}}>{l.visible?<Eye size={14}/>:<EyeOff size={14}/>}</button><button title={l.locked?'Unlock':'Lock'} onClick={e=>{e.stopPropagation();patchLayer(l.id,{locked:!l.locked});}}>{l.locked?<Lock size={13}/>:<Unlock size={13}/>}</button></div>)}</details>)}</div>
           <div className="subtle-label">Every UI element is independent; edit visuals without changing game mathematics.</div>
         </> : <>
           <GroupTitle>ASSET LIBRARY</GroupTitle>
@@ -473,18 +487,18 @@ function App() {
         </div>
         <GroupTitle>OBJECT INSPECTOR</GroupTitle>
         {!layer ? <div className="empty-inspector">Select a layer to edit its position, size, text, opacity and colors.</div> : <div className="inspector-section">
-          <div className="selected-name">{layer.name}<span>{layer.type}</span></div>
+          <div className="selected-name">{layer.name}<span>{layer.type}</span></div><details open className="component-detail"><summary>Component detail</summary><p>Component ID: {layer.id}</p><p>Group: {layerGroup(layer)}</p><p>Source: {layer.asset||'Custom layer'}</p>{layer.src&&<img src={layer.src} alt={layer.name}/>}</details><label className="field"><span>Font</span><select aria-label="Font" value={layer.fontFamily||'system-ui'} onChange={e=>patchLayer(layer.id,{fontFamily:e.target.value})}>{fonts.map(f=><option key={f}>{f}</option>)}</select></label><Field label="Font size" type="number" min={8} max={160} value={layer.fontSize||24} onChange={v=>patchLayer(layer.id,{fontSize:Math.max(8,Math.min(160,v))})}/><button onClick={()=>duplicate()}>Duplicate asset</button>
           <div className="inspector-grid">
             {["x", "y", "width", "height"].map(key => <Field key={key} label={key.toUpperCase()} type="number" value={getRect(layer, device)[key]} onChange={v => changeRect(key, Math.max(key === "width" || key === "height" ? 1 : -2000, v))}/>)}
           </div>
           <label className="range-field"><span>Opacity <b>{layer.opacity}%</b></span><input type="range" min={0} max={100} value={layer.opacity} onChange={e => patchLayer(layer.id, { opacity: int(e.target.value) })}/></label>
           {layer.fill && <label className="field"><span>Fill color</span><input type="color" value={layer.fill} onChange={e => patchLayer(layer.id, { fill: e.target.value })}/></label>}
           {(layer.type === "button" || layer.type === "text") && <Field label="Text content" value={layer.text || ""} onChange={v => patchLayer(layer.id, { text: v })}/>}
-          <div className="inspector-actions"><button onClick={() => patchLayer(layer.id, { locked: !layer.locked })}>{layer.locked ? <Unlock size={14}/> : <Lock size={14}/>} {layer.locked ? "Unlock" : "Lock"}</button><button onClick={removeLayer} disabled={layer.locked || isAtlantis}><Trash2 size={14}/> Remove</button></div>
+          <div className="inspector-actions"><button onClick={() => patchLayer(layer.id, { locked: !layer.locked })}>{layer.locked ? <Unlock size={14}/> : <Lock size={14}/>} {layer.locked ? "Unlock" : "Lock"}</button><button onClick={removeLayer} disabled={layer.locked}><Trash2 size={14}/> Remove</button></div>
           <div className="subtle-label">Editing the {device} layout. Position changes are saved independently for mobile.</div>
         </div>}
       </aside>
-    </div>}
+    </StudioGrid>}
     {tab === "audio" && <div className="simple-workspace">
       <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Upload local sample tracks and tune mix levels. Assets and triggers will connect to the runtime later.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
       <div className="audio-list">{project.audio.map(t => <section className="audio-track soft-panel" key={t.id}><div className="audio-title"><Music2 size={18}/><strong>{t.name}</strong><span>{t.muted ? "Muted" : t.volume + "%"}</span><Button title={t.muted ? "Unmute" : "Mute"} onClick={() => patchAudio(t.id, { muted: !t.muted })}>{t.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}</Button></div>

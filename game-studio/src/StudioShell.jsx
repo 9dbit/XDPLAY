@@ -6,9 +6,9 @@ const SAVED = "softtech-studio-pane-widths-v2";
 function initialWidths() {
   try {
     const parsed = JSON.parse(localStorage.getItem(SAVED) || "null");
-    if (parsed) return { left: clamp(Number(parsed.left) || 238, 176, 360), right: clamp(Number(parsed.right) || 256, 200, 420) };
+    if (parsed) return { left: clamp(Number(parsed.left) || 309, 176, 360), right: clamp(Number(parsed.right) || 333, 200, 420) };
   } catch { /* Default panels are safe */ }
-  return { left: 238, right: 256 };
+  return { left: 309, right: 333 };
 }
 
 /** Same left/canvas/inspector geometry in every workspace. */
@@ -86,3 +86,4 @@ export function StudioWorkspace({ title, subtitle, left, right, actions, childre
     </aside>
   </StudioGrid>;
 }
+
