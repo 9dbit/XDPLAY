@@ -1,0 +1,16 @@
+/* Existing Studio chrome is shared by every game adapter. */
+.studio-open-project{width:min(800px,94vw)}
+.studio-open-project h3{margin:24px 0 12px;font-size:13px}
+.studio-bundle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.studio-bundle-grid>button,.studio-saved-file{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left}
+.studio-bundle-grid small,.studio-saved-file small{color:#9ccebb}
+.studio-saved-file{width:100%;margin:6px 0}
+.studio-game-adapter .studio-adapter-content{flex:1;min-height:0;min-width:0;overflow:auto;background:#23252a}
+.studio-game-adapter .studio-command-row{min-height:43px;padding:5px 12px;background:#282828}
+.studio-game-adapter .studio-command-row .studio-tool-label{font-size:10px}
+.studio-game-adapter .studio-status{flex:none;padding:5px 14px}
+.studio-game-adapter .studio-visual-layout{flex:1;min-height:600px}
+.studio-game-adapter .studio-left,.studio-game-adapter .studio-right{background:#282828}
+.studio-game-adapter .studio-footer{flex:none}
+.studio-game-adapter .existing-file-toolbar>input{background:#303238;color:#eee;border:1px solid #484b52;border-radius:5px;padding:8px;max-width:240px}
+@media(max-width:900px){.studio-game-adapter{height:auto;min-height:100dvh}.studio-game-adapter .studio-adapter-content{overflow:visible}}

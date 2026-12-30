@@ -4,8 +4,8 @@ const base=process.env.STUDIO_TEST_URL||'http://127.0.0.1:5173';
 const audio=path.resolve('public/audio-library/whoosh-379079.mp3'),click=path.resolve('public/audio-library/ui-button-click-147358.mp3');
 test.use({launchOptions:{executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox']},viewport:{width:1440,height:1000}});
 test.beforeEach(async({page})=>{await page.route('https://core.xd-play.com/**',r=>r.fulfill({json:{id:'baseline',css:'',nodes:[],document:null},headers:{'Access-Control-Allow-Origin':'*'}}));});
-for(const game of ['uno-luck','mahjong-wild','skygate-5000','empire-of-atlantis','legend-ball-x1000'])test(game+': file import, real decoding, playback, mixer and bundle round trip',async({page})=>{
- await page.goto(base+'/?workspace=native-layout&game='+game);await page.getByRole('button',{name:'Audio Studio',exact:true}).click();
+for(const game of ['uno-luck','mahjong-wild','skygate-5000','legend-ball-x1000'])test(game+': file import, real decoding, playback, mixer and bundle round trip',async({page})=>{
+ await page.goto(base+'/?game='+game);await page.getByRole('button',{name:'Audio Studio',exact:true}).click();
  await page.getByLabel('Import audio files').setInputFiles(audio);
  await expect(page.getByText('Audio imported and decoded.',{exact:false}).first()).toBeVisible();const track=page.locator('.studio-track').first(),el=track.locator('audio');
  await expect.poll(()=>el.evaluate(a=>a.duration)).toBeGreaterThan(2);

@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {canonical,saveCheckpoint} from './project-model.mjs';
 import {audioDocument,brandDocument,validateMedia} from './studio-media-schema.mjs';
 const documentFor=(p,c)=>c==='audio'?audioDocument(p.workspace.audio):brandDocument(p.workspace.brand);
-export default function MediaPublisher({channel,project,bridge,onMetadata,onRestore,onStatus}){
+export default function MediaPublisher({channel,project,bridge,onMetadata,onRestore,onStatus,saveLocal}){
  const title=channel==='audio'?'Audio':'Brand',document=documentFor(project,channel),content=canonical(document);
  const [state,setState]=useState(null),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState(null),[digest,setDigest]=useState('');
  const remote=project.remoteMedia?.[channel],head=state?.history?.find(h=>h.project_id===project.id);
@@ -13,7 +13,7 @@ export default function MediaPublisher({channel,project,bridge,onMetadata,onRest
  async function read(){const s=await call('read');setState(s);return s;}
  async function run(fn){if(busy)return;setBusy(true);try{await fn();}catch(e){onStatus(e.message);}finally{setBusy(false);}}
  async function save(){await run(async()=>{
-  validateMedia(channel,document);await saveCheckpoint(project,'Saved '+title.toLowerCase());
+  validateMedia(channel,document);if(saveLocal)await saveLocal();else await saveCheckpoint(project,'Saved '+title.toLowerCase());
   if(!bridge.connected){onStatus(title+' checkpoint saved in this browser. Connect XDPLAY to save and publish the server version.');return;}
   const s=await read(),h=s.history.find(h=>h.project_id===project.id);
   // An acknowledged equivalent checkpoint reconciles a previous timeout without creating a duplicate.

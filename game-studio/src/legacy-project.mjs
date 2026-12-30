@@ -13,7 +13,7 @@ export function validateExisting(p){
 }
 // Private editor state is deliberately separate from the compiled runtime document.
 export function existingWorkspace(p,baseDocument){p=validateExisting(p);return{canvas:{...p.canvas,editor_format:LEGACY_FORMAT,editor_project:p,...(baseDocument?{editor_base_document:copy(baseDocument)}:{})},audio:p.audio,economy:p.economy,brand:p.brand};}
-export function restoreExisting(w){if(w?.canvas?.editor_format!==LEGACY_FORMAT)throw Error('This checkpoint belongs to the native adapter. Open it in Native Layout.');return validateExisting(w.canvas.editor_project);}
+export function restoreExisting(w){if(w?.canvas?.editor_format!==LEGACY_FORMAT)throw Error('Open this checkpoint through Open Project in Universal Studio.');return validateExisting(w.canvas.editor_project);}
 export function compileExisting(p,baseline,baseDocument){
  validateExisting(p);
  const document=copy(baseDocument||{elements:{},nodes:[],animations:[]});

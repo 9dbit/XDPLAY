@@ -1,3 +1,10 @@
+import {useStudioBridge} from './studio-bridge.js';
+import MediaPublisher from './MediaPublisher.jsx';
+import {existingMediaProject,restoreExistingAudio} from './existing-media.mjs';
+import {StudioHeader,StudioTabs} from './StudioChrome.jsx';
+import GameProjectAdapter from './GameProjectAdapter.jsx';
+import {canonicalStudioURL} from './project-bundle.mjs';
+import {localExistingCheckpoint} from './legacy-project.mjs';
 import {validateExisting,editorId} from './legacy-project.mjs';
 import {Track} from './StudioWorkspaces.jsx';
 import SoundLibrary from './SoundLibrary.jsx';
@@ -227,13 +234,15 @@ function BrandPage({ brand, updateBrand, isAtlantis = false }) {
     {message && <div className="toast">{message}</div>}
   </div>;
 }
-function App() {
+function ExistingStudio({seed,onOpen,onGame}) {
+  const publicationBridge=useStudioBridge();
+  const [mediaMetadata,setMediaMetadata]=useState({});
   const [motionPlaying,setMotionPlaying]=useState(true);
   const baseline=useMemo(defaultDraft,[]);
   const [filter,setFilter]=useState(""),[context,setContext]=useState(null);
   const copied=useRef(null);
   const [motionFrame,setMotionFrame]=useState(0);
-  const [project, setProject] = useState(safeLoad);
+  const [project, setProject] = useState(()=>{const p=seed||safeLoad();return isAtlantis?{...p,studioMediaId:p.studioMediaId||'media_'+editorId()}:p;});
   const [tab, setTab] = useState("visual");
   const [sidebar, setSidebar] = useState("layers");
   const [selection, setSelection] = useState(isAtlantis ? "spinbutton" : "spin");
@@ -412,25 +421,15 @@ function App() {
     try{const imported=await importAudio(file);checkAudioBudget(project.audio.map(t=>t.id===id?{...t,src:imported.src}:t));patchAudio(id,{src:imported.src,start:0,end:0});setAudioStatus('Audio imported and decoded. Save server preserves the file.');}
     catch(e){setAudioStatus(e.message);}finally{setAudioBusy(false);}
   };
-  const restoreProject=p=>{commit(p);setSelection(p.layers[0]?.id);};
+  const restoreProject=p=>{commit({...p,studioMediaId:p.studioMediaId||project.studioMediaId});setSelection(p.layers[0]?.id);};
+  const mediaProject=isAtlantis?{...existingMediaProject(project),remoteMedia:mediaMetadata}:null;
+  const mediaPublication=channel=>isAtlantis?<MediaPublisher channel={channel} project={mediaProject} bridge={publicationBridge} saveLocal={()=>localExistingCheckpoint(project)} onMetadata={(k,v)=>setMediaMetadata(p=>({...p,[k]:v}))} onRestore={(k,d,meta)=>{commit(p=>({...p,...(k==='audio'?{audio:restoreExistingAudio(p.audio,d.tracks)}:{brand:{...p.brand,name:d.name,description:d.description,publicUrl:d.url,color:d.accent}})}));setMediaMetadata(p=>({...p,[k]:meta}));}} onStatus={setAudioStatus}/>:null;
   const names = { animation: "Animation Studio", visual: "Visual Editor", audio: "Audio Studio", economy: "Economy Lab", brand: "Brand & Share" };
   return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
     {context&&<div role="menu" className="existing-context" style={{left:context.x,top:context.y}}><button role="menuitem" onClick={()=>{copied.current=structuredClone(project.layers.find(l=>l.id===context.id));setContext(null);}}>Copy</button><button role="menuitem" onClick={()=>duplicate(project.layers.find(l=>l.id===context.id))}>Duplicate</button><button role="menuitem" disabled={!copied.current} onClick={()=>duplicate(copied.current)}>Paste</button><button role="menuitem" onClick={()=>{removeLayer();setContext(null);}}>Remove</button><button onClick={()=>setContext(null)}>Close</button></div>}
-    <header className="app-top">
-      <div className="brand-mark"><img className="brand-logo" src="/brand/xdplay-logo-locked.webp" alt="XDPLAY"/><span className="brand-separator">/</span><span className="brand-product-label">UNIVERSAL GAME STUDIO</span></div>
-      <div className="project-chip"><span className="status-dot"/><select aria-label="Game project" value={isAtlantis?ATLANTIS_GAME:"cyber-punk"} onChange={e=>{const u=new URL(location.href);if(e.target.value===ATLANTIS_GAME)u.searchParams.set("game",ATLANTIS_GAME);else u.searchParams.set("game",e.target.value);location.href=u.href;}}><option value="cyber-punk">Cyber Punk</option><option value={ATLANTIS_GAME}>Empire of Atlantis</option>{[["uno-luck","UNO LUCK"],["mahjong-wild","Mahjong Wild"],["skygate-5000","Skygate 5000"],["legend-ball-x1000","Legend Ball x1000"]].map(([id,name])=><option value={id} key={id}>{name}</option> )}</select></div>
-      <div className="top-right"><a className="export-project-button" href="?workspace=native-layout&game=empire-of-atlantis">Native Layout · 5 games</a><span className="draft-pill"><Check size={13} />Local draft</span>
-        <Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button>
-        <Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button>
-        <button className="export-project-button" title="Export project JSON" onClick={exportProject}><Save size={14}/> Export JSON</button>
-        <button className={"preview-toggle " + (preview ? "playing" : "")} onClick={() => {setTab("visual");setPreview(v => !v);}}>{preview ? <Square size={14}/> : <Play size={14}/>} {preview ? "Edit" : "Preview"}</button>
-      </div>
-    </header>
-    {isAtlantis&&<ExistingProjectToolbar project={project} baseline={baseline} onRestore={restoreProject}/>}
-    <nav className="workspace-tabs" aria-label="Studio sections">
-      {[["visual", Layers3], ...(isAtlantis?[["animation",Play]]:[]), ["audio", Music2], ["economy", ChartNoAxesCombined], ["brand", Share2]].map(([id, Icon]) => <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16}/>{names[id]}</button>)}
-      {isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||"Layout bridge v2"}</span>}<div className="workspace-tabs-note">EXISTING STUDIO · DRAFT UNTIL PUBLISHED</div>
-    </nav>
+    <StudioHeader game={isAtlantis?ATLANTIS_GAME:'cyber-punk'} onOpen={async entry=>{if(isAtlantis)await localExistingCheckpoint(project);onOpen(entry);}} onGame={async game=>{if(isAtlantis)await localExistingCheckpoint(project);onGame(game);}} actions={<><span className="draft-pill"><Check size={13}/>Local draft</span><Button title="Undo" disabled={!undoStack.current.length} onClick={undo}><Undo2 size={17}/></Button><Button title="Redo" disabled={!redoStack.current.length} onClick={redo}><Redo2 size={17}/></Button><button className="export-project-button" title="Export project JSON" onClick={exportProject}><Save size={14}/>Export JSON</button><button className={'preview-toggle '+(preview?'playing':'')} onClick={()=>{setTab('visual');setPreview(v=>!v);}}>{preview?<Square size={14}/>:<Play size={14}/>} {preview?'Edit':'Preview'}</button></>}/>
+    {isAtlantis&&<ExistingProjectToolbar project={project} baseline={baseline} onRestore={restoreProject} onOpen={onOpen} bridge={publicationBridge}/>}
+    <StudioTabs tab={tab} onTab={setTab}>{isAtlantis&&<span className="atlantis-layout-status" role="status">{layoutStatus||'Layout bridge v2'}</span>}</StudioTabs>
     {tab==="visual"&&isAtlantis&&<div className="scene-tools"><span>SCENE PREVIEW</span>{isAtlantis&&<><input ref={layoutPicker} type="file" hidden accept=".json,application/json" aria-label="Import Atlantis engine JSON" onChange={e=>{importLayout(e.target.files?.[0]);e.target.value="";}}/><Button title="Import Atlantis engine layout" onClick={()=>layoutPicker.current?.click()}><Upload size={16}/></Button><button type="button" className="atlantis-runtime-link" onClick={()=>{setTab("visual");setSplashPreview(v=>!v);}}>{splashPreview?"Close splash":"Splash preview"}</button><select className="atl-editor-spin-mode" aria-label="Preview motion speed" value={spinMode} onChange={e=>setSpinMode(e.target.value)}><option value="normal">Normal</option><option value="quick">Quick</option><option value="turbo">Turbo</option></select><select className="atl-editor-spin-mode" aria-label="Static notice preview" value={noticePreview} onChange={e=>setNoticePreview(e.target.value)}><option value="none">Notice</option><option value="multiplier">Multiplier</option><option value="big">Big Win</option><option value="mega">Mega Win</option><option value="super">Super Win</option><option value="jackpot">Jackpot</option><option value="bonus">Free Spins</option></select><a className="atlantis-runtime-link" href={ATLANTIS_RUNTIME} target="_blank" rel="noopener noreferrer">Runtime</a></>}</div>}
     {tab === "animation" && isAtlantis && <iframe id="atlantisAnimationFrame" title="Universal Animation Studio" src="/atlantis-animation/animation-studio.html" />}
     {tab === "visual" && <StudioGrid>
@@ -502,7 +501,7 @@ function App() {
     </StudioGrid>}
     {tab === "audio" && <div className="simple-workspace">
       <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Event tracks and mixer settings are saved with this project. Audition, trim, loop, solo and adjust playback speed in the draft.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
-      <p role="status">{audioBusy?'Checking audio file…':audioStatus}</p><SoundLibrary onStatus={setAudioStatus} onAdd={async(t,effect)=>{const match=project.audio.find(a=>a.id===effect.slot&&!audioSource(a));const next=match?project.audio.map(a=>a.id===match.id?{...a,src:t.src,rate:1,start:0,end:0,loop:false}:a):[...project.audio,{...t,id:'sfx_'+editorId()}];checkAudioBudget(next);commit(p=>({...p,audio:next}));}}/>
+      {mediaPublication("audio")}<p role="status">{audioBusy?'Checking audio file…':audioStatus}</p><SoundLibrary onStatus={setAudioStatus} onAdd={async(t,effect)=>{const match=project.audio.find(a=>a.id===effect.slot&&!audioSource(a));const next=match?project.audio.map(a=>a.id===match.id?{...a,src:t.src,rate:1,start:0,end:0,loop:false}:a):[...project.audio,{...t,id:'sfx_'+editorId()}];checkAudioBudget(next);commit(p=>({...p,audio:next}));}}/>
       <div className="audio-list">{project.audio.map(t => <section className="audio-track soft-panel" key={t.id}><div className="audio-title"><Music2 size={18}/><strong>{t.name}</strong><span>{t.muted ? "Muted" : t.volume + "%"}</span><Button title={t.muted ? "Unmute" : "Mute"} onClick={() => patchAudio(t.id, { muted: !t.muted })}>{t.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}</Button></div>
         <label className="range-field"><span>Volume</span><input type="range" min={0} max={100} value={t.volume} onChange={e => patchAudio(t.id, { volume: int(e.target.value) })}/></label>
         <input type="file" accept=".mp3,.wav,.ogg,.webm,audio/*" disabled={audioBusy} aria-label={"Upload " + t.name} onChange={e => {triggerAudio(t.id,e.target.files?.[0]);e.target.value="";}}/>
@@ -524,9 +523,16 @@ function App() {
       <section className="economy-notice soft-panel"><AlertTriangle size={24}/><div><strong>Simulation not connected</strong><p>Target RTP is a design target, not measured RTP. No math model, RNG audit, or simulated-spin proof exists in this V1 editor. These planning values do not modify published economy or wallet settings.</p></div></section>
       <button className="secondary-button" onClick={() => downloadBlob(new Blob([JSON.stringify(project.economy, null, 2)], { type: "application/json" }), "xdplay-economy-draft.json")}><Download size={15}/> Export draft configuration</button>
     </div>}
-    {tab === "brand" && <BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })} isAtlantis={isAtlantis}/>}
+    {tab === "brand" && <div className="simple-workspace studio-brand-existing">{mediaPublication("brand")}<p role="status">{audioStatus}</p><BrandPage brand={project.brand} updateBrand={(key, v) => patch("brand", { [key]: v })} isAtlantis={isAtlantis}/></div>}
     <footer className="app-status"><span><span className="status-dot"/> Existing Studio · restored</span><span>{tab === "visual" ? device + " canvas · " + canvas.zoom + "% zoom" : names[tab]} </span><span>Private draft · explicit publication</span></footer>
   </div>;
+}
+function App(){
+ const [entry,setEntry]=useState(()=>({game:new URLSearchParams(location.search).get('game')||'empire-of-atlantis',version:0}));
+ function open(next){const game=next.game;if(game==='cyber-punk'||!isAtlantis){location.href=canonicalStudioURL(location.href,game).href;return;}history.replaceState(null,'',canonicalStudioURL(location.href,game));setEntry(p=>({...next,version:p.version+1}));}
+ useEffect(()=>{const u=canonicalStudioURL(location.href,entry.game);history.replaceState(null,'',u);},[]);
+ const existing=entry.kind==='existing'||!entry.project&&['empire-of-atlantis','cyber-punk'].includes(entry.game);
+ return existing?<ExistingStudio key={'existing:'+entry.version} seed={entry.project} onOpen={open} onGame={game=>open({game})}/>:<GameProjectAdapter key={'adapter:'+entry.version} gameId={entry.game} seed={entry.project} onOpen={open} onGame={game=>open({game})}/>;
 }
 export default App;
 

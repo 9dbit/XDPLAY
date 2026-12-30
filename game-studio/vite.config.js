@@ -1,10 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Both Studio deployments use this build. The private deployment is the
-// origin behind studio.xd-play.com's existing Cloudflare Tunnel/Access.
+// One existing Studio origin behind studio.xd-play.com Cloudflare Tunnel/Access.
 const stagingHosts = [
-  "game-studio-web-staging.up.railway.app",
   "studio.xd-play.com",
   "xdplay-studio-private.railway.internal",
   "healthcheck.railway.app",
