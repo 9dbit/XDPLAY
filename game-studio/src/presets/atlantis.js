@@ -49,7 +49,7 @@ export function createAtlantisDraft(brand,project=baseProject){
   const r=square?.[l.id]||originalRects[l.id],type=l.kind==='grid'?'reels':l.asset?'image':l.kind==='text'?'text':'button';
   return {id:l.id,name:l.name,type,...r,mobile:{...r},opacity:l.opacity,visible:l.visible,locked:l.locked,fill:l.kind==='grid'?'#06101c':l.color||'#f5d18a',text:l.id==='credits'?project.credit.toLocaleString('en-US',{minimumFractionDigits:2}):l.id==='betlabel'?project.bet.toFixed(2):l.text||'',z:l.z,rotate:l.rotate,atlas:l.kind==='grid',asset:l.asset,src:assetMap[l.asset],caption:captions[l.id],fontSize:(l.font||40)*sx,initialGrid:baseProject.grid,engineCircle:circle(l),engineW:l.w,engineH:l.h};
  });
- return {spinMotion:normalizeAtlantisSpinMotion(project.spinMotion),animation:window.XDAnimationModel.validateProject(project.animation||animationDefault,animationManifest),gameId:ATLANTIS_GAME,adapterVersion:2,name:'Empire of Atlantis',canvas:{device:'mobile',grid:'clean',background:'#23252a',gridSize:24,gridOpacity:28,zoom:75,snap:false},layers,audio:project.tracks.map(t=>({id:t.id,name:t.name,volume:t.volume,muted:false})),economy:{minBet:.2,maxBet:300,paylines:0,reels:6,rows:5,targetRtp:0},brand:{...brand,name:'Empire of Atlantis',shortName:'Atlantis',color:'#cba45b',background:'#06101c',description:'Original Atlantean art. Virtual-credit visual preview only.'}};
+ return {spinMotion:normalizeAtlantisSpinMotion(project.spinMotion),animation:window.XDAnimationModel.validateProject(project.animation||animationDefault,animationManifest),gameId:ATLANTIS_GAME,adapterVersion:2,name:'Empire of Atlantis',canvas:{device:'mobile',grid:'clean',background:'#23252a',gridSize:24,gridOpacity:28,zoom:75,snap:false},layers,audio:project.tracks.map(t=>({id:t.id,name:t.name,volume:t.volume,muted:false,loop:!!t.loop,rate:1,start:0,end:0})),economy:{minBet:.2,maxBet:300,paylines:0,reels:6,rows:5,targetRtp:0},brand:{...brand,name:'Empire of Atlantis',shortName:'Atlantis',color:'#cba45b',background:'#06101c',description:'Original Atlantean art. Virtual-credit visual preview only.'}};
 }
 export function exportAtlantisProject(draft){
  if(draft?.gameId!==ATLANTIS_GAME||draft.adapterVersion!==2)throw Error('Wrong adapter version');
@@ -80,3 +80,4 @@ const legacyRects={"reelframe":{"x":0,"y":200.3078625,"width":393,"height":419.0
 window.AtlantisRefinementLegacyRect=(old,fresh)=>{const r=legacyRects[fresh.id];if(!r||!old.mobile||!Object.keys(r).every(k=>Math.abs(old.mobile[k]-r[k])<.05))return null;return {...fresh.mobile,mobile:{...fresh.mobile}};};
 
 window.AtlantisRefinementCanMigrate=layers=>Object.entries(legacyRects).every(([id,r])=>{const l=layers.find(x=>x.id===id);return l?.mobile&&Object.keys(r).every(k=>Math.abs(l.mobile[k]-r[k])<.05);});
+

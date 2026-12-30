@@ -1,5 +1,7 @@
 import {validateExisting,editorId} from './legacy-project.mjs';
 import {Track} from './StudioWorkspaces.jsx';
+import SoundLibrary from './SoundLibrary.jsx';
+import {importAudio,checkAudioBudget} from './audio-import.mjs';
 import ExistingProjectToolbar from './ExistingProjectToolbar.jsx';
 import {createNudgeController} from './asset-nudge.mjs';
 import {fonts} from './visual-schema.mjs';
@@ -242,7 +244,9 @@ function App() {
   const [noticePreview,setNoticePreview]=useState("none");
   useEffect(()=>{const receive=e=>{if(e.origin===location.origin&&e.source===document.getElementById("atlSplashPreview")?.contentWindow&&e.data?.type==="xdplay-splash-close"){setSplashPreview(false);setPreview(true);}};window.addEventListener("message",receive);return()=>window.removeEventListener("message",receive);},[]);
   const [assetInfo, setAssetInfo] = useState("");
-  const [audioFiles, setAudioFiles] = useState(()=>({...isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{},...Object.fromEntries((safeLoad().audio||[]).filter(t=>t.src).map(t=>[t.id,t.src]))}));
+  const [audioStatus,setAudioStatus]=useState('');
+  const [audioBusy,setAudioBusy]=useState(false);
+  const audioSource=t=>t.src===null?'':t.src||(isAtlantis&&t.id==='bgm_celestial_loop'?atlantisAudioUrl:'');
   const [timelineOpen, setTimelineOpen] = useState(true);
   const [fitToView, setFitToView] = useState(true);
   const [historyState, forceHistory] = useState(0);
@@ -403,19 +407,12 @@ function App() {
   };
   const importLayout = async file => {if(!file)return;try{if(file.size>1024*1024)throw Error("Layout JSON exceeds 1 MB");const next=importAtlantisProject(JSON.parse(await file.text()),DEFAULT_BRAND);commit(next);setSelection("spinbutton");setLayoutStatus("Engine layout imported. Math and assets unchanged.");}catch(e){setLayoutStatus("Import rejected: "+e.message);}};
   const exportProject = () => {try {const value=isAtlantis?exportAtlantisProject(project):project;downloadBlob(new Blob([JSON.stringify(value,null,2)],{type:"application/json"}),isAtlantis?"atlantis-engine-project.json":"xdplay-cyber-punk-studio-draft.json");}catch(e){alert(e.message);}};
-  const triggerAudio = (id, file) => {
-    if (!file || !file.type.startsWith("audio/")) return;
-    if (audioFiles[id]?.startsWith("blob:")) URL.revokeObjectURL(audioFiles[id]);
-    if(file.size>4*1024*1024){setAssetInfo('Audio must be under 4 MB for a portable checkpoint.');return;}
-    const reader=new FileReader();reader.onload=()=>{patchAudio(id,{src:reader.result});setAudioFiles(prev=>({...prev,[id]:reader.result}));};reader.readAsDataURL(file);
+  const triggerAudio = async (id,file) => {
+    if(!file)return;setAudioBusy(true);
+    try{const imported=await importAudio(file);checkAudioBudget(project.audio.map(t=>t.id===id?{...t,src:imported.src}:t));patchAudio(id,{src:imported.src,start:0,end:0});setAudioStatus('Audio imported and decoded. Save server preserves the file.');}
+    catch(e){setAudioStatus(e.message);}finally{setAudioBusy(false);}
   };
-  useEffect(() => {
-    project.audio.forEach(t => {
-      const el = audioRefs.current[t.id];
-      if (el) { el.volume = t.muted ? 0 : t.volume / 100; }
-    });
-  }, [project.audio, audioFiles]);
-  const restoreProject=p=>{commit(p);setAudioFiles({...isAtlantis?{bgm_celestial_loop:atlantisAudioUrl}:{},...Object.fromEntries(p.audio.filter(t=>t.src).map(t=>[t.id,t.src]))});setSelection(p.layers[0]?.id);};
+  const restoreProject=p=>{commit(p);setSelection(p.layers[0]?.id);};
   const names = { animation: "Animation Studio", visual: "Visual Editor", audio: "Audio Studio", economy: "Economy Lab", brand: "Brand & Share" };
   return <div className={"app-shell studio-shell"+(isAtlantis?" studio-atlantis":"")}>
     {context&&<div role="menu" className="existing-context" style={{left:context.x,top:context.y}}><button role="menuitem" onClick={()=>{copied.current=structuredClone(project.layers.find(l=>l.id===context.id));setContext(null);}}>Copy</button><button role="menuitem" onClick={()=>duplicate(project.layers.find(l=>l.id===context.id))}>Duplicate</button><button role="menuitem" disabled={!copied.current} onClick={()=>duplicate(copied.current)}>Paste</button><button role="menuitem" onClick={()=>{removeLayer();setContext(null);}}>Remove</button><button onClick={()=>setContext(null)}>Close</button></div>}
@@ -505,10 +502,11 @@ function App() {
     </StudioGrid>}
     {tab === "audio" && <div className="simple-workspace">
       <div className="workspace-intro"><div><h2>Audio Studio</h2><p>Event tracks and mixer settings are saved with this project. Audition, trim, loop, solo and adjust playback speed in the draft.</p></div><span className="soft-tag">BROWSER-LOCAL PREVIEW</span></div>
+      <p role="status">{audioBusy?'Checking audio file…':audioStatus}</p><SoundLibrary onStatus={setAudioStatus} onAdd={async(t,effect)=>{const match=project.audio.find(a=>a.id===effect.slot&&!audioSource(a));const next=match?project.audio.map(a=>a.id===match.id?{...a,src:t.src,rate:1,start:0,end:0,loop:false}:a):[...project.audio,{...t,id:'sfx_'+crypto.randomUUID().replaceAll('-','')}];checkAudioBudget(next);commit(p=>({...p,audio:next}));}}/>
       <div className="audio-list">{project.audio.map(t => <section className="audio-track soft-panel" key={t.id}><div className="audio-title"><Music2 size={18}/><strong>{t.name}</strong><span>{t.muted ? "Muted" : t.volume + "%"}</span><Button title={t.muted ? "Unmute" : "Mute"} onClick={() => patchAudio(t.id, { muted: !t.muted })}>{t.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}</Button></div>
         <label className="range-field"><span>Volume</span><input type="range" min={0} max={100} value={t.volume} onChange={e => patchAudio(t.id, { volume: int(e.target.value) })}/></label>
-        <input type="file" accept="audio/*" aria-label={"Upload " + t.name} onChange={e => triggerAudio(t.id, e.target.files?.[0])}/>
-        {audioFiles[t.id] ? <Track track={{...t,src:audioFiles[t.id]}} soloed={project.audio.some(a=>a.solo)} onChange={v=>{if(v)patchAudio(t.id,v);else{patchAudio(t.id,{src:undefined});setAudioFiles(p=>{const n={...p};delete n[t.id];return n;});}}}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
+        <input type="file" accept=".mp3,.wav,.ogg,.webm,audio/*" disabled={audioBusy} aria-label={"Upload " + t.name} onChange={e => {triggerAudio(t.id,e.target.files?.[0]);e.target.value="";}}/>
+        {audioSource(t) ? <Track track={{...t,src:audioSource(t)}} soloed={project.audio.some(a=>a.solo)} onChange={v=>{if(v)patchAudio(t.id,v);else{patchAudio(t.id,{src:null});}}}/> : <div className="subtle-label">No audio uploaded for preview.</div>}
       </section>)}</div>
     </div>}
     {tab === "economy" && <div className="simple-workspace economy-workspace">
