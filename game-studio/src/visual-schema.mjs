@@ -67,9 +67,9 @@ export function propertyCSS(v,important=true){
 }
 export function compileDesign(registry,game,input){
  const d=validateDesign(registry,game,input),r=registry[game];let css='';
- const block=(selector,layouts)=>{for(const [layout,p]of Object.entries(layouts)){const rules=propertyCSS(p);if(!rules)continue;const s=selector+'{'+rules+'}';css+=layout==='all'?s:'@media '+(layout==='mobile'?'(max-width:767px)':'(min-width:768px)')+'{'+s+'}';}};
- for(const [key,layouts]of Object.entries(d.elements))block(r.elements[key],layouts);
- const nodes=(d.nodes||[]).map(n=>{const selector='[data-xdvisual-node="'+n.id+'"]';css+=selector+'{position:absolute;pointer-events:none;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;object-fit:contain}';block(selector,n.layouts);return{id:n.id,type:n.type,parent:r.containers[n.parent],text:n.text,src:n.type==='image'?(r.assets[n.image]?.url||n.image):undefined};});
+ const block=(selector,layouts,target)=>{const animation=d.animations?.find(a=>a.target===target),moving=new Set(animation?[...Object.keys(animation.from),...Object.keys(animation.to)]:[]);for(const [layout,p]of Object.entries(layouts)){const fixed=Object.fromEntries(Object.entries(p).filter(([k])=>!moving.has(k))),motion=Object.fromEntries(Object.entries(p).filter(([k])=>moving.has(k)));const rules=[propertyCSS(fixed),propertyCSS(motion,false)].filter(Boolean).join(';');if(!rules)continue;const s=selector+'{'+rules+'}';css+=layout==='all'?s:'@media '+(layout==='mobile'?'(max-width:767px)':'(min-width:768px)')+'{'+s+'}';}};
+ for(const [key,layouts]of Object.entries(d.elements))block(r.elements[key],layouts,key);
+ const nodes=(d.nodes||[]).map(n=>{const selector='[data-xdvisual-node="'+n.id+'"]';css+=selector+'{position:absolute;pointer-events:none;box-sizing:border-box;overflow:hidden;white-space:pre-wrap;object-fit:contain}';block(selector,n.layouts,'node:'+n.id);return{id:n.id,type:n.type,parent:r.containers[n.parent],text:n.text,src:n.type==='image'?(r.assets[n.image]?.url||n.image):undefined};});
  (d.animations||[]).forEach((a,i)=>{const selector=a.target.startsWith('node:')?'[data-xdvisual-node="'+a.target.slice(5)+'"]':r.elements[a.target],name='xdvisual_'+game.replaceAll('-','_')+'_'+i;css+='@keyframes '+name+'{from{'+propertyCSS(a.from,false)+'}to{'+propertyCSS(a.to,false)+'}}'+selector+'{animation:'+name+' '+a.duration+'ms '+a.easing+' '+a.delay+'ms '+a.iterations+' '+a.direction+' both !important}@media(prefers-reduced-motion:reduce){'+selector+'{animation:none !important}}';});
  return {css,nodes};
 }
