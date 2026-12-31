@@ -1,3 +1,6 @@
+import './production-preview.css';
+import NativeCanvas from './NativeCanvas.jsx';
+import {compileExisting} from './legacy-project.mjs';
 import {useStudioBridge} from './studio-bridge.js';
 import MediaPublisher from './MediaPublisher.jsx';
 import {existingMediaProject,restoreExistingAudio} from './existing-media.mjs';
@@ -239,6 +242,8 @@ function ExistingStudio({seed,onOpen,onGame}) {
   const [mediaMetadata,setMediaMetadata]=useState({});
   const [motionPlaying,setMotionPlaying]=useState(true);
   const baseline=useMemo(defaultDraft,[]);
+  const nativeNudge=useRef(null);
+  const [productionView,setProductionView]=useState(true);
   const [filter,setFilter]=useState(""),[context,setContext]=useState(null);
   const copied=useRef(null);
   const [motionFrame,setMotionFrame]=useState(0);
@@ -311,10 +316,12 @@ function ExistingStudio({seed,onOpen,onGame}) {
   const patchAudio = (id, changes) => commit(prev => ({ ...prev, audio: prev.audio.map(t => t.id === id ? { ...t, ...changes } : t) }));
   const layer = project.layers.find(l => l.id === selection);
   const latest=useRef(null);latest.current={project,selection,tab,preview};
-  useEffect(()=>{const n=createNudgeController({enabled:()=>{const c=latest.current;return c.tab==='visual'&&!c.preview&&!!c.project.layers.find(l=>l.id===c.selection&&!l.locked);},move:(key,step,first)=>{const c=latest.current;if(first){undoStack.current.push(JSON.stringify(c.project));redoStack.current=[];forceHistory(v=>v+1);}setProject(p=>({...p,layers:p.layers.map(l=>{if(l.id!==c.selection)return l;const r=getRect(l,p.canvas.device),next={...r,x:r.x+(key==='ArrowRight'?step:key==='ArrowLeft'?-step:0),y:r.y+(key==='ArrowDown'?step:key==='ArrowUp'?-step:0)};return p.canvas.device==='mobile'?{...l,mobile:next}:{...l,...next};})}));}});const down=e=>n.down(e),up=e=>n.up(e),stop=()=>n.stop();window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);return()=>{stop();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);};},[]);
+  useEffect(()=>{const n=createNudgeController({enabled:()=>{const c=latest.current;return c.tab==='visual'&&!c.preview&&!!c.project.layers.find(l=>l.id===c.selection&&!l.locked);},move:(key,step,first)=>{const c=latest.current;if(first){undoStack.current.push(JSON.stringify(c.project));redoStack.current=[];forceHistory(v=>v+1);}setProject(p=>({...p,layers:p.layers.map(l=>{if(l.id!==c.selection)return l;const r=getRect(l,p.canvas.device),next={...r,x:r.x+(key==='ArrowRight'?step:key==='ArrowLeft'?-step:0),y:r.y+(key==='ArrowDown'?step:key==='ArrowUp'?-step:0)};return p.canvas.device==='mobile'?{...l,mobile:next}:{...l,...next};})}));}});nativeNudge.current=n;const down=e=>n.down(e),up=e=>n.up(e),stop=()=>n.stop();window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',stop);return()=>{stop();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',stop);};},[]);
   function duplicate(item=layer){if(!item)return;const next=structuredClone(item);next.id='n_copy_'+editorId();next.name=item.name+' copy';next.locked=false;next.x+=10;next.y+=10;if(next.mobile){next.mobile.x+=10;next.mobile.y+=10;}commit(p=>({...p,layers:[...p.layers,next]}));setSelection(next.id);setContext(null);}
   function layerGroup(l){if(['sky','guardian','logo'].includes(l.id))return 'Environment & identity';if(l.type==='reels'||l.id==='reelframe')return 'Reel scene';if(/win|credit|betlabel/.test(l.id))return 'Result display';return 'Controls & labels';}
 
+  const nativeProject=useMemo(()=>({game:'empire-of-atlantis',design:compileExisting(project,baseline).document,workspace:{canvas:{...project.canvas,scene:'game'}}}),[project,baseline]);
+  const nativePatch=delta=>{if(!layer||layer.locked)return;const r=getRect(layer,device);const next={...r,x:r.x+(delta.translateX||0),y:r.y+(delta.translateY||0),...(delta.width!==undefined?{width:delta.width}:{}),...(delta.height!==undefined?{height:delta.height}:{})};patchLayer(layer.id,device==='mobile'?{mobile:next}:next);};
   const canvas = project.canvas;
   const device = canvas.device;
   const gridColor = rgba(canvas.background === "#ffffff" || canvas.background === "#f5f5f5" ? "#394151" : "#e2e8f0", canvas.gridOpacity / 100);
@@ -455,8 +462,9 @@ function ExistingStudio({seed,onOpen,onGame}) {
           <div className="toolbar-group"><Grid2X2 size={14}/><select aria-label="Canvas grid pattern" value={canvas.grid} onChange={e => patch("canvas", { grid: e.target.value })}><option value="dots">Dot grid</option><option value="squares">Square grid</option><option value="clean">Clean</option></select></div>
           <div className="toolbar-group zoom-control"><button title="Zoom out" aria-label="Zoom out" onClick={() => manualZoom(canvas.zoom - 10)}>−</button><span>{canvas.zoom}%</span><button title="Zoom in" aria-label="Zoom in" onClick={() => manualZoom(canvas.zoom + 10)}>+</button><button title="Fit canvas to view" aria-label="Fit canvas to view" className={fitToView ? "zoom-fit active" : "zoom-fit"} onClick={fitCanvas}>Fit</button></div>
         </div>
+        <div className="production-preview-switch"><button aria-pressed={productionView} onClick={()=>setProductionView(true)}>Production preview</button><button aria-pressed={!productionView} onClick={()=>setProductionView(false)}>Animation / legacy canvas</button><span>Design draft · sample values</span></div>
         <div className="canvas-viewport" ref={viewportRef} style={gridStyle}>
-          <div className="stage-outer" style={{ width: stageSize.width * canvas.zoom / 100, height: stageSize.height * canvas.zoom / 100, "--tick-step":(10*canvas.zoom/100)+"px" }}>
+          {productionView&&!splashPreview&&noticePreview==='none'?<NativeCanvas project={nativeProject} legacyProject={project} selection={preview?null:selection} onSelect={setSelection} onPatch={nativePatch} layout="mobile" onNudgeDown={e=>nativeNudge.current?.down(e)} onNudgeUp={e=>nativeNudge.current?.up(e)} onNudgeStop={()=>nativeNudge.current?.stop()} onContext={(x,y,id)=>{setSelection(id);setContext({x,y});}} animationPlay={motionPlaying} animationTime={motionFrame*1000/24}/>:<div className="stage-outer" style={{ width: stageSize.width * canvas.zoom / 100, height: stageSize.height * canvas.zoom / 100, "--tick-step":(10*canvas.zoom/100)+"px" }}>
             <div className="artboard-label"><b>{splashPreview?"Splash":"Gameplay"} / {isAtlantis?"iPhone 15 Pro":device}</b><span>{stageSize.width} × {stageSize.height}</span></div>
             <div className="ruler-x" aria-hidden="true">{Array.from({length:Math.floor(stageSize.width/100)+1},(_,i)=><span key={i} style={{left:(i*100/stageSize.width*100)+"%"}}>{i*100}</span>)}</div>
             <div className="ruler-y" aria-hidden="true">{Array.from({length:Math.floor(stageSize.height/100)+1},(_,i)=><span key={i} style={{top:(i*100/stageSize.height*100)+"%"}}>{i*100}</span>)}</div>
@@ -468,6 +476,7 @@ function ExistingStudio({seed,onOpen,onGame}) {
               {preview && !splashPreview && <button title="Demonstrate reel visuals only. Not a real spin." className="preview-spin-overlay" style={{ left: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).x, top: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).y, width: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).width, height: getRect(project.layers.find(l => (l.id === "spin" || l.id === "spinbutton")) || INITIAL.layers[3], device).height }} onClick={() => setSpinIteration(n => n + 1)} /> }
             </div>
           </div>
+          }
           <div className="canvas-corner-note">{preview ? "PLAYABLE VISUAL PREVIEW ONLY · NOT RNG / WALLET" : "DRAG AN ELEMENT TO REPOSITION"}</div>
         </div>
         {timelineOpen && <div className="timeline"><div className="timeline-head"><b>Animation timeline</b><span>{isAtlantis?"Guardian motion preview":"Visual reference · No keyframes yet"}</span><button onClick={() => setTimelineOpen(false)}>Hide</button></div>{isAtlantis?<div className="timeline-track"><Button title={motionPlaying?"Pause motion":"Play motion"} onClick={()=>setMotionPlaying(v=>!v)}>{motionPlaying?<Square size={13}/>:<Play size={13}/>}</Button><input type="range" aria-label="Motion timeline frame" min="0" max="23" value={motionFrame} onChange={e=>{setMotionPlaying(false);setMotionFrame(Number(e.target.value));}}/><span>{motionPlaying?"Playing":("Frame "+(motionFrame+1)+"/24")}</span></div>:<div className="timeline-track"><div>Scene</div><div className="track-markers"><span/><span/><span/><span/><span/></div><span>Reference</span></div>}</div>}

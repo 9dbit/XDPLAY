@@ -1,0 +1,95 @@
+{
+  "uno-luck": {
+    "origin": "https://uno.xd-play.com/play/",
+    "captured_at": "2026-12-31",
+    "html_sha256": "fc4d4f502dcb129d3d67040d38f42f6aebd745c81e23bfcf3fa318740a8a10cf",
+    "sources": [
+      {
+        "file": "uno-luck-_assets_art_ledwheel.js",
+        "sha256": "c02eae9e34d43e525d27cbf86a4d038e7af41f10a455dc61a55dbf120370fd26"
+      }
+    ],
+    "presentation": "native-dom",
+    "visual_revision": "baseline"
+  },
+  "mahjong-wild": {
+    "origin": "https://mahjong.xd-play.com/play/",
+    "captured_at": "2026-12-31",
+    "html_sha256": "b17b140a9a8411e02be81161156c4a91b85736129bfe6f58ba9a17dd7c5fae57",
+    "sources": [
+      {
+        "file": "mahjong-wild-_assets_fullframe-v086_layout.js",
+        "sha256": "ef36573d553186a167a752e28655873035350bf29a41df68c4d11a56ec5f96e7"
+      }
+    ],
+    "presentation": "native-dom",
+    "visual_revision": "baseline"
+  },
+  "skygate-5000": {
+    "origin": "https://skygate.xd-play.com/play/",
+    "captured_at": "2026-12-31",
+    "html_sha256": "d7264700c25cee6f6ccf7db660a84aa33681bc1dd9859bba076a8080f7c5b3af",
+    "sources": [
+      {
+        "file": "skygate-release.js",
+        "sha256": "29e8b8f6cfb460d53e4260c94356555cae2368f62bbc7cb57c3ce6c84395a220"
+      },
+      {
+        "file": "skygate-5000-reels.js",
+        "sha256": "528d702b23005848a4e0edc335b1c9f9e4e9a8ea6cb6db41c53de99c9794a552"
+      }
+    ],
+    "presentation": "restored-presentation-20261227",
+    "visual_revision": "baseline"
+  },
+  "empire-of-atlantis": {
+    "origin": "https://atlantis.xd-play.com/play/",
+    "captured_at": "2026-12-31",
+    "html_sha256": "720228d050179831fa0c63d9f0e5ae63cade90a25050d2876d1bef68a35f3164",
+    "sources": [
+      {
+        "file": "atlantis-release.js",
+        "sha256": "08077cbcd246d4bdf05db938bdf998be37c7032e79c418b4988874878b57bcb1"
+      },
+      {
+        "file": "empire-of-atlantis-atlantis-refinement.js",
+        "sha256": "2f4a7a7b7f9add81dea113516f2ee0ed860025917915bd821905b61497dfc2f3"
+      },
+      {
+        "file": "empire-of-atlantis-reels.js",
+        "sha256": "e6bb44f958a536ba8856369deb37b4296b015f7b2c8847ec2773890f0e0e4765"
+      }
+    ],
+    "presentation": "bundled-atlantis-v5",
+    "visual_revision": "0b0792b3-9e13-4368-99d2-cba4affc7d24"
+  },
+  "legend-ball-x1000": {
+    "origin": "https://legendball.xd-play.com/play/",
+    "captured_at": "2026-12-31",
+    "html_sha256": "a9139dba234cc07c192a5e20c13dad29c29aa6976fcb890f4cb4c490173bc48a",
+    "sources": [
+      {
+        "file": "legend-ball-x1000-reels.js",
+        "sha256": "c39429e79a72c7e9de7b4f0a699ca67c589bea99be04c204aa398e5b8f4f1e66"
+      },
+      {
+        "file": "legend-ball-x1000-legend_raster-layout.js",
+        "sha256": "875817f77dd19a5a88e5143fab639ceeb8469d984d8b492675cf6c113ba88ca0"
+      },
+      {
+        "file": "legend-ball-x1000-legend_curated-v9.js",
+        "sha256": "617b61ce187eb7e68b58a7534ed95e7bf76d936a7087f154156e39ef4f56ca35"
+      },
+      {
+        "file": "legend-ball-x1000-legend_unified-v10.js",
+        "sha256": "bf3e4b67c01cc5391014b32b6ced70320ad1c7f49f5ac0ef4fdfa9771bee31d7"
+      },
+      {
+        "file": "legend-ball-x1000-legend_art.js",
+        "sha256": "eba67bc6d25dc7b2a97bfe46190549aa5624dfc035341bf74395b384042cc0c7"
+      }
+    ],
+    "presentation": "iphone-resume-spacing-20261114",
+    "visual_revision": "baseline"
+  }
+}

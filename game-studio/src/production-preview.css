@@ -1,0 +1,8 @@
+.production-preview-switch{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid #34373b;background:#202225;font-size:11px}
+.production-preview-switch button{border:1px solid #44484e;background:#2b2e32;color:#dce0e6;border-radius:5px;padding:5px 9px;cursor:pointer}
+.production-preview-switch button[aria-pressed="true"]{border-color:#0d99ff;color:#70c6ff;background:#123b56}
+.production-preview-switch span{margin-left:auto;color:#a3adb8}
+.editor-main .canvas-viewport:has(.studio-canvas-area){padding:16px 12px;align-items:flex-start}
+.editor-main .studio-canvas-area{padding:4px 16px;background:transparent;overflow:visible;flex:1;min-height:0}
+.editor-main .studio-canvas-label{font-size:10px;margin-bottom:10px}
+.editor-main .studio-canvas-help{font-size:10px;margin-bottom:0}
